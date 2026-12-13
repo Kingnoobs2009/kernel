@@ -22,7 +22,7 @@ packages, cargo artifacts) are generated and are not committed.
 | `scripts/build-debian-live.sh` | Builds the live Debian image with ALLP installed (root + `live-build`) |
 | `scripts/build-devdash-deb.sh` | Packages the developer dashboard daemon |
 | `scripts/run-qemu.sh` | Boots the recovery ISO in QEMU with OVMF |
-| `docs/` | Requirements and backend notes (Persian) |
+| `docs/` | Requirements and backend notes (Persian); `docs/devdash-api.md` is the client spec for UI work |
 | `packaging/` | Files used while packaging |
 
 ## Build

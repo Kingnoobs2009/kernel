@@ -21,6 +21,10 @@ from docs/backlog.md". End it by updating this file.
   contains ALLP installed. Verified by extracting `live/filesystem.squashfs`
   and by booting to the login prompt.
 
+- `yaiba-devdash` deb builds and runs: unit at
+  `packaging/systemd/user/yaiba-devd.service`, `yaiba-dev daemon` listens on
+  `$XDG_RUNTIME_DIR/yaiba/devd.sock` and `yaiba-dev ping` answers.
+
 ## Current work in progress
 
 `scripts/build-debian-live.sh` now also installs `yaiba` (`yaiba-core` built
