@@ -2,6 +2,9 @@
 
 State of the build, so a fresh session needs only this file.
 
+Start a session with: "Read HANDOFF.md and AGENTS.md, then take the next item
+from docs/backlog.md". End it by updating this file.
+
 ## Done and verified
 
 - Recovery ISO builds unprivileged from pinned Debian 13 packages:
