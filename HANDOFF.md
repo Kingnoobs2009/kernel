@@ -58,6 +58,8 @@ Gotchas:
   `Do you want to continue? [Y/n] Abort.`
 - `--apt-source-archives false` is required: the `deb-src` index for trixie
   404s on some mirrors and aborts the bootstrap.
+- `debootstrap` can hang forever on a single download (no timeout): run the
+  build under `timeout` with a retry loop, e.g. `timeout 1700` per attempt.
 - The live build tree in `build/debian-live.*` is root-owned and is not
   removed by the script; remove it with a container when done.
 - Recovery ISO is UEFI-only unless `grub-pc-bin` is present on the build host.

@@ -19,17 +19,28 @@ package=$(realpath -- "$package")
 }
 
 mkdir -p "$project/build" "$project/dist"
-work=$(mktemp -d "$project/build/debian-live.XXXXXXXX")
+# A fixed tree, not mktemp: live-build keeps downloaded packages in cache/, so a
+# retry after a network stall reuses them instead of downloading everything again.
+work=$project/build/debian-live
+mkdir -p "$work"
 cd "$work"
 lb config --mode debian --distribution trixie --architectures amd64 \
     --binary-images iso-hybrid --debian-installer none --iso-volume 'YAIBA_DEBIAN' \
-    --apt-options '-y -o Acquire::Languages=none' \
+    --apt-options '-y -o Acquire::Languages=none -o Acquire::Retries=5 -o Acquire::http::Timeout=20' \
     --apt-source-archives false \
     --bootappend-live 'boot=live components hostname=yaiba username=yaiba'
 
 mkdir -p config/packages.chroot config/package-lists config/hooks/live
 install -m 644 "$package" config/packages.chroot/
 printf '%s\n' live-boot live-config systemd-sysv sudo flatpak zsh > config/package-lists/yaiba.list.chroot
+
+# Weekly ALLP self-update, so the package manager is never a stale pin.
+mkdir -p config/includes.chroot/etc/systemd/system/timers.target.wants
+install -m 644 "$project/packaging/systemd/system/yaiba-allp-update.service" \
+    "$project/packaging/systemd/system/yaiba-allp-update.timer" \
+    config/includes.chroot/etc/systemd/system/
+ln -s ../../yaiba-allp-update.timer \
+    config/includes.chroot/etc/systemd/system/timers.target.wants/yaiba-allp-update.timer
 
 # The recovery system boots from the same ISO: same kernel pair, second initrd.
 recovery_iso=$project/dist/yaiba-recovery-0.1.0-amd64.iso
@@ -106,6 +117,8 @@ grep -qx 'ID=yaiba' /usr/lib/os-release
 test -x /usr/bin/zsh
 test -s /etc/zsh/zshrc
 test -x /lib/live/config/9990-yaiba-zsh
+test -r /etc/systemd/system/yaiba-allp-update.timer
+test -L /etc/systemd/system/timers.target.wants/yaiba-allp-update.timer
 EOF
 chmod 755 config/hooks/live/0900-allp.hook.chroot
 

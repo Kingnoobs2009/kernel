@@ -1,0 +1,9 @@
+[Unit]
+Description=Install the latest ALLP release
+Documentation=https://github.com/allp-manager/allp-manager
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/allp self-update --update-channel stable
