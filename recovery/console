@@ -1,0 +1,49 @@
+#!/bin/sh
+
+mode=${1:-system}
+
+home() {
+    printf '\033[2J\033[H\033[1;36m'
+    if [ "$mode" = recovery ]; then
+        printf '  YAIBA MINI OS\033[0m\n  Recovery console\n\n'
+    else
+        printf '  YAIBA OS\033[0m\n  System console\n\n'
+    fi
+}
+
+while :; do
+    home
+    yaiba status
+    printf '\n  1  Refresh system status\n  2  Developer ports\n  3  Storage devices\n'
+    if [ "$mode" = recovery ]; then
+        printf '  4  Recent kernel messages\n  5  Recovery shell\n  6  Btrfs rollback demo\n'
+    fi
+    printf '  0  Power off\n\n  Select: '
+    IFS= read -r choice || exit 1
+    case "$choice" in
+        1) continue ;;
+        2) home; yaiba ports ;;
+        3) home; yaiba storage ;;
+        4)
+            [ "$mode" = recovery ] || continue
+            home
+            dmesg | tail -n 16
+            ;;
+        5)
+            [ "$mode" = recovery ] || continue
+            home
+            printf 'Recovery root shell. Type exit to return.\n\n'
+            setsid cttyhack sh -i
+            continue
+            ;;
+        6)
+            [ "$mode" = recovery ] || continue
+            home
+            yaiba-btrfs-demo || printf '\nRollback demo failed.\n'
+            ;;
+        0) sync; poweroff -f; continue ;;
+        *) continue ;;
+    esac
+    printf '\n  Press Enter to return. '
+    IFS= read -r reply || exit 1
+done

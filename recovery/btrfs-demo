@@ -1,0 +1,54 @@
+#!/bin/sh
+set -eu
+
+work=$(mktemp -d /tmp/yaiba-btrfs.XXXXXXXX)
+image=$work/disk.img
+target=$work/mount
+device=
+mounted=
+
+cleanup() {
+    if [ -n "$mounted" ]; then
+        umount "$target" || return 1
+    fi
+    if [ -n "$device" ]; then
+        losetup -d "$device" || return 1
+    fi
+    rm -rf -- "$work"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+printf 'Creating a temporary Btrfs disk in memory.\n\n'
+mkdir "$target"
+truncate -s 256M "$image"
+free_device=$(losetup -f)
+losetup "$free_device" "$image"
+device=$free_device
+mkfs.btrfs -q "$device"
+mount -t btrfs -o subvolid=5 "$device" "$target"
+mounted=yes
+
+btrfs subvolume create "$target/@active"
+printf 'healthy\n' > "$target/@active/state"
+btrfs subvolume snapshot -r "$target/@active" "$target/@checkpoint"
+printf 'failed update\n' > "$target/@active/state"
+printf '\nAfter update   %s\n' "$(cat "$target/@active/state")"
+btrfs subvolume snapshot "$target/@checkpoint" "$target/@restored"
+btrfs subvolume set-default "$target/@restored"
+umount "$target"
+mounted=
+
+mount -t btrfs -o ro "$device" "$target"
+mounted=yes
+test "$(cat "$target/state")" = healthy
+printf 'After rollback %s\n' "$(cat "$target/state")"
+umount "$target"
+mounted=
+
+mount -t btrfs -o ro,subvolid=5 "$device" "$target"
+mounted=yes
+test "$(cat "$target/@active/state")" = 'failed update'
+test "$(cat "$target/@checkpoint/state")" = healthy
+printf 'The previous state and read-only snapshot are intact.\n'

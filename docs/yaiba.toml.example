@@ -1,0 +1,24 @@
+[project]
+name = "example-project"
+
+[environment]
+provider = "nix"
+flake = "."
+default_profile = "default"
+
+[environment.profiles.default]
+attribute = "default"
+description = "The normal development toolchain"
+
+[environment.profiles.legacy-tls]
+attribute = "legacy-tls"
+description = "A pinned environment for TLS compatibility work"
+
+[tasks.test]
+profile = "default"
+command = ["cargo", "test"]
+
+[services.api]
+profile = "default"
+command = ["cargo", "run", "--bin", "api"]
+ports = [3000]
