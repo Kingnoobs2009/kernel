@@ -49,6 +49,11 @@ Gotchas:
 - `cc` is required as the linker: install `build-essential`.
 - `mtools` is required by `grub-mkrescue`; on a host without root it can be
   unpacked from the Debian `mtools` deb and put on `PATH`.
+- `--apt-options` **replaces** live-build's default options, so it must keep
+  `-y` (`-y -o Acquire::Languages=none`); otherwise apt stops at
+  `Do you want to continue? [Y/n] Abort.`
+- `--apt-source-archives false` is required: the `deb-src` index for trixie
+  404s on some mirrors and aborts the bootstrap.
 - The live build tree in `build/debian-live.*` is root-owned and is not
   removed by the script; remove it with a container when done.
 - Recovery ISO is UEFI-only unless `grub-pc-bin` is present on the build host.

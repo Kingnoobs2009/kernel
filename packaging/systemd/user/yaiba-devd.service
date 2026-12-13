@@ -1,0 +1,13 @@
+[Unit]
+Description=Yaiba Developer Dashboard daemon
+Documentation=file:/usr/share/doc/yaiba-devdash/README.md
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/yaiba-dev daemon
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

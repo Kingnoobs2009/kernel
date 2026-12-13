@@ -1,0 +1,39 @@
+# System-wide zsh setup for Yaiba OS: Kali-style two-line prompt, no plugins.
+# Only box-drawing characters, so it renders on a plain Linux console.
+
+autoload -Uz vcs_info
+zstyle ':vcs_info:*' enable git
+zstyle ':vcs_info:git:*' formats ' %F{magenta}(%b)%f'
+precmd() { vcs_info }
+setopt PROMPT_SUBST
+
+if (( EUID == 0 )); then
+    _yaiba_symbol='#'
+    _yaiba_color='red'
+else
+    _yaiba_symbol='$'
+    _yaiba_color='blue'
+fi
+
+PROMPT="%F{green}┌──(%F{$_yaiba_color}%n@%m%f%F{green})-%f%F{green}[%f%F{yellow}%~%f%F{green}]%f\${vcs_info_msg_0_}
+%F{green}└─%f%F{$_yaiba_color}$_yaiba_symbol%f "
+RPROMPT='%F{green}[%f%*%F{green}]%f'
+
+# Prompt and shell behaviour copied from the user's own zshrc.
+HISTFILE="$HOME/.zsh_history"
+HISTSIZE=100000
+SAVEHIST=100000
+setopt APPEND_HISTORY SHARE_HISTORY HIST_IGNORE_DUPS HIST_IGNORE_ALL_DUPS
+setopt HIST_IGNORE_SPACE HIST_FIND_NO_DUPS HIST_VERIFY INC_APPEND_HISTORY
+setopt AUTO_CD AUTO_PUSHD PUSHD_IGNORE_DUPS NO_BEEP
+
+autoload -Uz compinit
+compinit -C
+
+alias ls='ls --color=auto'
+alias ll='ls -lah'
+alias la='ls -A'
+alias l='ls -CF'
+alias cls='clear'
+
+[[ -r /etc/zsh/zshrc.local ]] && source /etc/zsh/zshrc.local

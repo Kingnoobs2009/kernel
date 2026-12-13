@@ -23,11 +23,43 @@ work=$(mktemp -d "$project/build/debian-live.XXXXXXXX")
 cd "$work"
 lb config --mode debian --distribution trixie --architectures amd64 \
     --binary-images iso-hybrid --debian-installer none --iso-volume 'YAIBA_DEBIAN' \
+    --apt-options '-y -o Acquire::Languages=none' \
+    --apt-source-archives false \
     --bootappend-live 'boot=live components hostname=yaiba username=yaiba'
 
 mkdir -p config/packages.chroot config/package-lists config/hooks/live
 install -m 644 "$package" config/packages.chroot/
-printf '%s\n' live-boot live-config systemd-sysv sudo flatpak > config/package-lists/yaiba.list.chroot
+printf '%s\n' live-boot live-config systemd-sysv sudo flatpak zsh > config/package-lists/yaiba.list.chroot
+
+# The recovery system boots from the same ISO: same kernel pair, second initrd.
+recovery_iso=$project/dist/yaiba-recovery-0.1.0-amd64.iso
+if [[ ! -r $recovery_iso ]]; then
+    "$project/scripts/build-iso.sh"
+fi
+mkdir -p config/includes.binary/live
+xorriso -osirrox on -indev "$recovery_iso" \
+    -extract /boot/linux config/includes.binary/live/recovery-linux \
+    -extract /boot/initramfs.gz config/includes.binary/live/recovery-initramfs.gz
+chmod 644 config/includes.binary/live/recovery-*
+cat > config/hooks/live/0950-recovery.binary <<'EOF'
+#!/bin/sh
+# Binary hook: cwd is the ISO tree (binary/).
+set -eu
+test -s live/recovery-linux
+test -s live/recovery-initramfs.gz
+cat >> boot/grub/grub.cfg <<'MENU'
+
+menuentry 'Yaiba Recovery (local console)' {
+    linux /live/recovery-linux rdinit=/recovery-init console=tty0
+    initrd /live/recovery-initramfs.gz
+}
+menuentry 'Yaiba Recovery (serial console)' {
+    linux /live/recovery-linux rdinit=/recovery-init console=ttyS0,115200n8
+    initrd /live/recovery-initramfs.gz
+}
+MENU
+EOF
+chmod 755 config/hooks/live/0950-recovery.binary
 
 export CARGO_TARGET_DIR="$project/build/cargo"
 cargo build --locked --release --bin yaiba-core
@@ -47,6 +79,14 @@ SUPPORT_URL="https://github.com/Yaiba-os"
 BUG_REPORT_URL="https://github.com/Yaiba-os/kernel/issues"
 EOF
 printf 'Yaiba OS 0.1.0 \\n \\l\n' > config/includes.chroot/etc/issue
+mkdir -p config/includes.chroot/etc/zsh config/includes.chroot/lib/live/config
+install -m 644 "$project/packaging/zsh/zshrc" config/includes.chroot/etc/zsh/zshrc
+cat > config/includes.chroot/lib/live/config/9990-yaiba-zsh <<'EOF'
+#!/bin/sh
+# live-config runs this after user-setup created the live user.
+chsh -s /usr/bin/zsh yaiba
+EOF
+chmod 755 config/includes.chroot/lib/live/config/9990-yaiba-zsh
 cat > config/includes.chroot/etc/motd <<'EOF'
 Yaiba OS 0.1.0 — Debian 13 base
 
@@ -63,6 +103,9 @@ test "$(dpkg-query -W -f='${db:Status-Status}' allp)" = installed
 /usr/bin/allp --version
 grep -qx 'ID=yaiba' /usr/lib/os-release
 /usr/bin/yaiba status >/dev/null
+test -x /usr/bin/zsh
+test -s /etc/zsh/zshrc
+test -x /lib/live/config/9990-yaiba-zsh
 EOF
 chmod 755 config/hooks/live/0900-allp.hook.chroot
 
