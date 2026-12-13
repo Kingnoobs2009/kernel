@@ -1,0 +1,61 @@
+# Handoff
+
+State of the build, so a fresh session needs only this file.
+
+## Done and verified
+
+- Recovery ISO builds unprivileged from pinned Debian 13 packages:
+  `./scripts/build-iso.sh` -> `dist/yaiba-recovery-0.1.0-amd64.iso`.
+  Fixed bug: the build script installed the 16-byte
+  `usr/share/initramfs-tools/conf-hooks.d/busybox` instead of the busybox
+  binary; selector now uses `-perm -111`.
+  Verified in QEMU/OVMF: GRUB -> Rust init -> `/dev`, `/proc` mounted -> bash
+  prompt -> `yaiba status` -> clean `poweroff -f`.
+- ALLP deb builds from the pinned upstream release:
+  `./scripts/build-allp-deb.sh` -> `dist/allp_0.6.11-1+yaiba1_amd64.deb`.
+  Needs `packaging/allp/LICENSE` (taken from the ALLP repo, MIT).
+- Live Debian image builds with `live-build` in a privileged container and
+  contains ALLP installed. Verified by extracting `live/filesystem.squashfs`
+  and by booting to the login prompt.
+
+## Current work in progress
+
+`scripts/build-debian-live.sh` now also installs `yaiba` (`yaiba-core` built
+with cargo) into the image and writes branding:
+`/usr/lib/os-release` (ID=yaiba), `/etc/issue`, `/etc/motd`.
+A rebuild was started with the container command below; check
+`dist/yaiba-debian-amd64.iso` timestamp and boot it.
+
+## Build command that works
+
+```sh
+docker run --rm --privileged -v "$PWD":/build -w /build debian:trixie bash -lc '
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update && apt-get -y install build-essential live-build curl \
+    ca-certificates grub-pc-bin grub-efi-amd64-bin mtools xorriso isolinux \
+    syslinux-common dosfstools squashfs-tools
+  curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+  export PATH=/root/.cargo/bin:$PATH
+  ./scripts/build-debian-live.sh'
+```
+
+Gotchas:
+
+- Debian 13 `rustc` 1.85 is too old (needs let-chains, 1.88+): install Rust
+  with rustup inside the build container.
+- `cc` is required as the linker: install `build-essential`.
+- `mtools` is required by `grub-mkrescue`; on a host without root it can be
+  unpacked from the Debian `mtools` deb and put on `PATH`.
+- The live build tree in `build/debian-live.*` is root-owned and is not
+  removed by the script; remove it with a container when done.
+- Recovery ISO is UEFI-only unless `grub-pc-bin` is present on the build host.
+
+## Not done
+
+- Desktop environment (the live image is console-only), boot splash, GRUB
+  title branding.
+- `scripts/build-devdash-deb.sh` needs `packaging/systemd/user/yaiba-devd.service`.
+- No license file for the Yaiba OS code.
+- Requirements from `docs/requirements.fa.md` not implemented: isolation,
+  snapshot-before-upgrade with health check, system status widgets, agent
+  dashboard, VPN manager, media manager.
