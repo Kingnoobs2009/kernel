@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=YAIBA Preview
+Comment=Developer desktop on Sway
+Exec=/usr/bin/yaiba-session
+TryExec=/usr/bin/yaiba-session
+Type=Application
+DesktopNames=YAIBA

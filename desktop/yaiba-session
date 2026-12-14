@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+export XDG_CURRENT_DESKTOP=YAIBA
+export XDG_SESSION_TYPE=wayland
+if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    exec sway -c /usr/share/yaiba-shell/sway.conf
+fi
+exec dbus-run-session -- sway -c /usr/share/yaiba-shell/sway.conf

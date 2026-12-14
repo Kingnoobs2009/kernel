@@ -25,7 +25,18 @@ from docs/backlog.md". End it by updating this file.
   `packaging/systemd/user/yaiba-devd.service`, `yaiba-dev daemon` listens on
   `$XDG_RUNTIME_DIR/yaiba/devd.sock` and `yaiba-dev ping` answers.
 
+- YAIBA desktop preview packaged separately for Debian 13 with Sway and
+  GTK layer-shell. See `docs/desktop.md`. A minimal Debian kernel QEMU guest
+  with a headless 1440x900 output ran Files, Dev Center with yaiba-dev,
+  and foot. Keyboard search, theme switching and virtual pointer input
+  worked. `scripts/test-desktop.sh` passed. No physical GPU or login tested.
+
 ## Current work in progress
+
+Next desktop step: install both debs on a Debian 13 test machine with
+logind and a display manager, select YAIBA Preview and verify pointer input,
+scaling and session exit. No autologin. The desktop targets one output
+and does not include a screen locker. Keep live integration opt-in.
 
 `scripts/build-debian-live.sh` now also installs `yaiba` (`yaiba-core` built
 with cargo) into the image and writes branding:
@@ -66,9 +77,8 @@ Gotchas:
 
 ## Not done
 
-- Desktop environment (the live image is console-only), boot splash, GRUB
+- Desktop integration (the live image is console-only), boot splash, GRUB
   title branding.
-- `scripts/build-devdash-deb.sh` needs `packaging/systemd/user/yaiba-devd.service`.
 - No license file for the Yaiba OS code.
 - Requirements from `docs/requirements.fa.md` not implemented: isolation,
   snapshot-before-upgrade with health check, system status widgets, agent

@@ -7,6 +7,12 @@ run inside them.
 This repository contains only build inputs and source. Build products (ISOs,
 packages, cargo artifacts) are generated and are not committed.
 
+## Desktop preview
+
+[YAIBA Wayland session](docs/desktop.md) includes a Sway configuration,
+native GTK shell, Files and a read-only Dev Center. Build it separately with
+`./scripts/build-desktop-deb.sh`. The console live image is unchanged.
+
 ## Layout
 
 | Path | Purpose |
@@ -84,6 +90,4 @@ first (`build-debian-live.sh` expects it).
 
 - The recovery ISO is UEFI-only unless `grub-pc-bin` is available on the build
   host; without the `i386-pc` GRUB modules no legacy BIOS entry is produced.
-- `build-devdash-deb.sh` expects `packaging/systemd/user/yaiba-devd.service`,
-  which is not part of this repository yet.
 - There is no license file for the Yaiba OS code itself yet.

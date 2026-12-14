@@ -9,7 +9,8 @@ One item per session. Tick it off and update `HANDOFF.md`.
 - [x] Live Debian image with ALLP installed
 - [ ] `yaiba` CLI and Yaiba OS branding inside the live image (built once,
       not yet verified by booting it)
-- [ ] Desktop environment, autologin, boot splash, GRUB menu title
+- [x] Package a first YAIBA desktop preview on a Wayland compositor
+- [ ] Integrate the desktop in the live image, autologin, boot splash, GRUB menu title
 - [ ] First-run user setup instead of the plain live-config user
 
 ## System safety (from docs/requirements.fa.md)
