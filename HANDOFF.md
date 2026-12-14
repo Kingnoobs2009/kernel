@@ -19,9 +19,14 @@ from docs/backlog.md". End it by updating this file.
   Needs `packaging/allp/LICENSE` (taken from the ALLP repo, MIT).
 - Live Debian image (one ISO, recovery included) builds with `live-build` in a
   privileged container: `dist/yaiba-debian-amd64.iso`, 458 MB,
-  sha256 `04ad02a3f196647d502f9a6259b5854425abc7cad007cb6dbdd53cf4e211fc16`
+  sha256 `3ec318663be74ebcc0a85997410264378874d76d1515de7ac2bccb17e53c7737`
   (copy in `~/Downloads/`). Verified by extracting the squashfs (yaiba, allp,
   zsh, timer + symlink, `ID=yaiba`) and by booting both menu paths in QEMU.
+- zsh no longer greets a fresh live session with `zsh-newuser-install`: zsh
+  runs that wizard when the account has no startup file, so `/etc/skel/.zshrc`
+  ships in the image and the live-config stage copies it into the live home.
+  Verified by booting to tty1: automatic login, then
+  `┌──(yaiba@yaiba)-[~]` / `└─$`.
 - Both bootloaders carry the same four entries and the Yaiba splash: UEFI reads
   `boot/grub/grub.cfg`, BIOS reads `isolinux/live.cfg`; editing only the former
   is why a BIOS boot showed plain Debian. Checked with QEMU screendumps of the

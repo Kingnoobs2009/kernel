@@ -134,12 +134,19 @@ SUPPORT_URL="https://github.com/Yaiba-os"
 BUG_REPORT_URL="https://github.com/Yaiba-os/kernel/issues"
 EOF
 printf 'Yaiba OS 0.1.0 \\n \\l\n' > config/includes.chroot/etc/issue
-mkdir -p config/includes.chroot/etc/zsh config/includes.chroot/lib/live/config
+mkdir -p config/includes.chroot/etc/zsh config/includes.chroot/etc/skel config/includes.chroot/lib/live/config
 install -m 644 "$project/packaging/zsh/zshrc" config/includes.chroot/etc/zsh/zshrc
+cat > config/includes.chroot/etc/skel/.zshrc <<'EOF'
+# Yaiba OS: shell settings are system-wide in /etc/zsh/zshrc.
+# This file exists only so zsh skips its zsh-newuser-install wizard.
+EOF
 cat > config/includes.chroot/lib/live/config/9990-yaiba-zsh <<'EOF'
 #!/bin/sh
 # live-config runs this after user-setup created the live user.
 chsh -s /usr/bin/zsh yaiba
+# zsh runs zsh-newuser-install for an account without any startup file.
+[ -f /home/yaiba/.zshrc ] ||
+    install -m 644 -o yaiba -g yaiba /etc/skel/.zshrc /home/yaiba/.zshrc
 EOF
 chmod 755 config/includes.chroot/lib/live/config/9990-yaiba-zsh
 cat > config/includes.chroot/etc/motd <<'EOF'
@@ -161,6 +168,7 @@ grep -qx 'ID=yaiba' /usr/lib/os-release
 test -x /usr/bin/zsh
 test -s /etc/zsh/zshrc
 test -x /lib/live/config/9990-yaiba-zsh
+test -s /etc/skel/.zshrc
 test -r /etc/systemd/system/yaiba-allp-update.timer
 test -L /etc/systemd/system/timers.target.wants/yaiba-allp-update.timer
 EOF
