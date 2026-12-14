@@ -84,8 +84,10 @@ Gotchas:
   `Acquire::Retries=10`, `Acquire::http::Timeout=60`,
   `Acquire::http::Pipeline-Depth=0` and retries a failed `lb build` up to
   three times. A failed *binary* stage eats `chroot/`, so the retry drops
-  `chroot/`, `binary/` and the stage markers and starts the tree again from
-  `cache/` (packages) and `build/debootstrap-cache` (debs) — both survive.
+  `chroot/`, `binary/` and every stage marker in `.build/` (except
+  `.build/config`) and starts the tree again from `cache/` (packages) and
+  `build/debootstrap-cache` (debs) — both survive. Forgetting the markers
+  makes the "retry" skip bootstrap and die on a missing `chroot/`.
 - The tree is root-owned; remove it with a container when done.
 - Recovery ISO is UEFI-only unless `grub-pc-bin` is present on the build host.
 

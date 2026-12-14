@@ -136,6 +136,8 @@ for attempt in 1 2 3; do
         break
     fi
     echo "lb build attempt $attempt failed, rebuilding the tree" >&2
+    # Stage markers live in .build/ (config/ is the lb config, keep it).
+    find .build -mindepth 1 -maxdepth 1 ! -name config -exec rm -rf {} +
     rm -rf .lock chroot binary chroot.files chroot.packages.install chroot.packages.live
 done
 [[ ${built:-} == 1 ]] || { echo 'lb build failed three times' >&2; exit 1; }
