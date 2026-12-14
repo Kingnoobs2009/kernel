@@ -37,7 +37,8 @@ lb config --mode debian --distribution trixie --architectures amd64 \
 
 mkdir -p config/packages.chroot config/package-lists config/hooks/live
 install -m 644 "$package" config/packages.chroot/
-printf '%s\n' live-boot live-config systemd-sysv sudo flatpak zsh > config/package-lists/yaiba.list.chroot
+printf '%s\n' live-boot live-config systemd-sysv sudo flatpak zsh \
+    zsh-autosuggestions zsh-syntax-highlighting fzf git ca-certificates > config/package-lists/yaiba.list.chroot
 
 # Weekly ALLP self-update, so the package manager is never a stale pin.
 mkdir -p config/includes.chroot/etc/systemd/system/timers.target.wants
@@ -136,6 +137,7 @@ EOF
 printf 'Yaiba OS 0.1.0 \\n \\l\n' > config/includes.chroot/etc/issue
 mkdir -p config/includes.chroot/etc/zsh config/includes.chroot/etc/skel config/includes.chroot/lib/live/config
 install -m 644 "$project/packaging/zsh/zshrc" config/includes.chroot/etc/zsh/zshrc
+install -m 644 "$project/packaging/zsh/p10k.zsh" config/includes.chroot/etc/zsh/p10k.zsh
 cat > config/includes.chroot/etc/skel/.zshrc <<'EOF'
 # Yaiba OS: shell settings are system-wide in /etc/zsh/zshrc.
 # This file exists only so zsh skips its zsh-newuser-install wizard.
@@ -169,10 +171,29 @@ test -x /usr/bin/zsh
 test -s /etc/zsh/zshrc
 test -x /lib/live/config/9990-yaiba-zsh
 test -s /etc/skel/.zshrc
+test -s /etc/zsh/p10k.zsh
 test -r /etc/systemd/system/yaiba-allp-update.timer
 test -L /etc/systemd/system/timers.target.wants/yaiba-allp-update.timer
 EOF
 chmod 755 config/hooks/live/0900-allp.hook.chroot
+
+cat > config/hooks/live/0910-zsh-plugins.hook.chroot <<'EOF'
+#!/bin/sh
+# powerlevel10k, zsh-completions and fzf-tab are not Debian packages; clone
+# them at build time so the live session never needs the network for its prompt.
+set -eu
+mkdir -p /usr/share/zsh/plugins
+for p in romkatv/powerlevel10k zsh-users/zsh-completions Aloxaf/fzf-tab; do
+    name=${p#*/}
+    test -d /usr/share/zsh/plugins/$name ||
+        git clone --depth 1 "https://github.com/$p" /usr/share/zsh/plugins/$name
+    rm -rf /usr/share/zsh/plugins/$name/.git
+done
+test -s /usr/share/zsh/plugins/powerlevel10k/powerlevel10k.zsh-theme
+test -s /usr/share/zsh/plugins/fzf-tab/fzf-tab.zsh
+test -d /usr/share/zsh/plugins/zsh-completions/src
+EOF
+chmod 755 config/hooks/live/0910-zsh-plugins.hook.chroot
 
 # live-build is resumable, except a failed binary stage eats chroot/: retry by
 # dropping the tree but keeping cache/ (downloaded packages). The mirror this

@@ -93,7 +93,8 @@ console). The package in `dist/` must be built first
   and powers off cleanly.
 - Live Debian image boots to a login prompt (`Yaiba OS 0.1.0 yaiba ttyS0`)
   and contains `allp 0.6.11-1+yaiba1` installed, the `yaiba` CLI, system zsh
-  with the Yaiba prompt, and the weekly `allp self-update` timer enabled.
+  with the Kali-style prompt on the console (powerlevel10k in a real
+  terminal) and its plugins, and the weekly `allp self-update` timer enabled.
 - Both menu paths of the combined ISO boot in QEMU: live to the login prompt,
   recovery to `yaiba-recovery#` with its own kernel and initramfs.
 

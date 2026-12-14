@@ -18,8 +18,8 @@ from docs/backlog.md". End it by updating this file.
   `./scripts/build-allp-deb.sh` -> `dist/allp_0.6.11-1+yaiba1_amd64.deb`.
   Needs `packaging/allp/LICENSE` (taken from the ALLP repo, MIT).
 - Live Debian image (one ISO, recovery included) builds with `live-build` in a
-  privileged container: `dist/yaiba-debian-amd64.iso`, 458 MB,
-  sha256 `64ea6cd51f725d052e2c7b424f3ecde707d5e27d5007fed867169958ba9130ee`
+  privileged container: `dist/yaiba-debian-amd64.iso`, 439 MB,
+  sha256 `1a43cf7f6a406b4e7bab124fed1c9b7b6903e23bb072342127e84afd26cc9d16`
   (copy in `~/Downloads/`). Verified by extracting the squashfs (yaiba, allp,
   zsh, timer + symlink, `ID=yaiba`) and by booting both menu paths in QEMU.
 - zsh no longer greets a fresh live session with `zsh-newuser-install`: zsh
@@ -27,10 +27,15 @@ from docs/backlog.md". End it by updating this file.
   ships in the image and the live-config stage copies it into the live home.
   Verified by booting to tty1: automatic login, then
   `┌──(yaiba@yaiba)-[~]` / `└─$`.
-- Prompt colours are Kali's own, taken from kali-defaults `etc/skel/.zshrc`
-  (twoline variant): `%F{%(#.blue.green)}` frame, `%F{%(#.red.blue)}` user@host,
-  bold path, `%(#.%F{red}#.%F{blue}$)` symbol. Non-root: green frame, blue
-  user@host, blue `$`; root: blue frame, red user@host and `#`.
+- Shell config is the user's own zsh setup, system-wide in `/etc/zsh/zshrc`:
+  zsh-autosuggestions, zsh-syntax-highlighting, zsh-completions, fzf-tab and
+  powerlevel10k (`/etc/zsh/p10k.zsh`) ship in the image, so nothing is
+  downloaded at login. `neofetch`, the login banner and zinit are left out.
+- On the VGA console (`TERM=linux`) p10k's Nerd Font glyphs would be boxes, so
+  `/etc/zsh/zshrc` falls back to the Kali two-line prompt in blue:
+  frame `%F{%(#.blue.green)}`, user@host `%F{%(#.red.blue)}`, bold path,
+  `%(#.%F{red}#.%F{blue}$)` symbol. In any other terminal p10k loads the
+  user's `p10k.zsh`, so the remote/terminal session looks like their desktop.
 - Both bootloaders carry the same four entries and the Yaiba splash: UEFI reads
   `boot/grub/grub.cfg`, BIOS reads `isolinux/live.cfg`; editing only the former
   is why a BIOS boot showed plain Debian. Checked with QEMU screendumps of the
@@ -71,7 +76,8 @@ Also installed by that script:
 
 - `yaiba` (`yaiba-core` via cargo), `/usr/lib/os-release` (ID=yaiba),
   `/etc/issue`, `/etc/motd`.
-- System zsh: `packaging/zsh/zshrc` -> `/etc/zsh/zshrc`, live-config stage
+- System zsh: `packaging/zsh/zshrc` -> `/etc/zsh/zshrc`,
+  `packaging/zsh/p10k.zsh` -> `/etc/zsh/p10k.zsh`, live-config stage
   `9990-yaiba-zsh` runs `chsh -s /usr/bin/zsh yaiba`.
 - `yaiba-allp-update.service`/`.timer`: weekly `allp self-update
   --update-channel stable` (no `allp upgrade`; snapshots come first).
@@ -122,6 +128,14 @@ Gotchas:
   `build/debootstrap-cache` (debs) — both survive. Forgetting the markers
   makes the "retry" skip bootstrap and die on a missing `chroot/`.
 - The tree is root-owned; remove it with a container when done.
+- Patching the ISO's `filesystem.squashfs` must be done as root: unpacking with
+  `unsquashfs` as a normal user makes every file owned by that user and drops
+  sudo's setuid bit, which breaks `allp` (it refuses a root-required binary
+  not owned by root). Remaster: extract as root in a container, `mksquashfs`
+  there too, then `xorriso -indev ... -outdev ... -boot_image any keep
+  -boot_image any boot_info_table=on -rm /live/filesystem.squashfs --
+  -map new.squashfs /live/filesystem.squashfs` (exit 32 "tolerated SORRY" is
+  the MBR note, the image is still valid).
 - Recovery ISO is UEFI-only unless `grub-pc-bin` is present on the build host.
 
 ## Not done
