@@ -17,24 +17,44 @@ from docs/backlog.md". End it by updating this file.
 - ALLP deb builds from the pinned upstream release:
   `./scripts/build-allp-deb.sh` -> `dist/allp_0.6.11-1+yaiba1_amd64.deb`.
   Needs `packaging/allp/LICENSE` (taken from the ALLP repo, MIT).
-- Live Debian image builds with `live-build` in a privileged container and
-  contains ALLP installed. Verified by extracting `live/filesystem.squashfs`
-  and by booting to the login prompt.
-
+- Live Debian image (one ISO, recovery included) builds with `live-build` in a
+  privileged container: `dist/yaiba-debian-amd64.iso`, 458 MB,
+  sha256 `034213bc79a649da0fcc43bbaad50a6acdd1c654f6568d3ab99df615cf88fdca`
+  (copy in `~/Downloads/`). Verified by extracting the squashfs (yaiba, allp,
+  zsh, timer + symlink, `ID=yaiba`) and by booting both menu paths in QEMU.
 - `yaiba-devdash` deb builds and runs: unit at
   `packaging/systemd/user/yaiba-devd.service`, `yaiba-dev daemon` listens on
   `$XDG_RUNTIME_DIR/yaiba/devd.sock` and `yaiba-dev ping` answers.
   API spec in `docs/devdash-api.md` (tested against the live socket).
 
-## Current work in progress
+## Boot test of this ISO
 
-The live build script now produces one ISO with a four-entry GRUB menu:
+```sh
+cd /tmp/opencode
+xorriso -osirrox on -indev ~/Downloads/yaiba-debian-amd64.iso \
+  -extract /live/vmlinuz vmlinuz -extract /live/initrd.img initrd.img \
+  -extract /live/recovery-linux rc-linux -extract /live/recovery-initramfs.gz rc-initrd.gz
+# Live system -> "Yaiba OS 0.1.0 yaiba ttyS0" + login prompt
+qemu-system-x86_64 -m 2048 -kernel vmlinuz -initrd initrd.img \
+  -append 'boot=live components hostname=yaiba username=yaiba console=ttyS0' \
+  -cdrom ~/Downloads/yaiba-debian-amd64.iso -display none -serial file:kboot.log
+# Recovery -> "Yaiba Recovery 0.1.0 | Rust init | Debian Linux" + yaiba-recovery#
+qemu-system-x86_64 -m 1024 -kernel rc-linux -initrd rc-initrd.gz \
+  -append 'rdinit=/recovery-init console=ttyS0' -display none -serial file:rboot.log
+```
+
+The ISO's own GRUB menu is graphical, so a serial log of a `-cdrom` boot shows
+only firmware output; use `-kernel/-initrd` as above to see the serial console.
+
+## What the live ISO contains
+
+`scripts/build-debian-live.sh` produces one ISO with a four-entry GRUB menu:
 Live system, Live fail-safe, Yaiba Recovery (local console), Yaiba Recovery
 (serial console). Recovery boots its own kernel+initrd extracted from
 `dist/yaiba-recovery-0.1.0-amd64.iso` into `config/includes.binary/live/`, so it
 never mounts the installed root.
 
-Also installed by `scripts/build-debian-live.sh`:
+Also installed by that script:
 
 - `yaiba` (`yaiba-core` via cargo), `/usr/lib/os-release` (ID=yaiba),
   `/etc/issue`, `/etc/motd`.
