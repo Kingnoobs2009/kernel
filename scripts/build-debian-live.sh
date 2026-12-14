@@ -24,7 +24,12 @@ mkdir -p "$project/build" "$project/dist"
 work=$project/build/debian-live
 mkdir -p "$work"
 cd "$work"
+# An interrupted run leaves a lock in the reused tree; this script builds once.
+rm -f .lock
+# debootstrap keeps its own deb cache: a stalled or flaky download resumes here.
+mkdir -p "$project/build/debootstrap-cache"
 lb config --mode debian --distribution trixie --architectures amd64 \
+    --debootstrap-options "--cache-dir=$project/build/debootstrap-cache" \
     --binary-images iso-hybrid --debian-installer none --iso-volume 'YAIBA_DEBIAN' \
     --apt-options '-y -o Acquire::Languages=none -o Acquire::Retries=5 -o Acquire::http::Timeout=20' \
     --apt-source-archives false \

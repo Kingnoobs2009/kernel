@@ -24,14 +24,25 @@ from docs/backlog.md". End it by updating this file.
 - `yaiba-devdash` deb builds and runs: unit at
   `packaging/systemd/user/yaiba-devd.service`, `yaiba-dev daemon` listens on
   `$XDG_RUNTIME_DIR/yaiba/devd.sock` and `yaiba-dev ping` answers.
+  API spec in `docs/devdash-api.md` (tested against the live socket).
 
 ## Current work in progress
 
-`scripts/build-debian-live.sh` now also installs `yaiba` (`yaiba-core` built
-with cargo) into the image and writes branding:
-`/usr/lib/os-release` (ID=yaiba), `/etc/issue`, `/etc/motd`.
-A rebuild was started with the container command below; check
-`dist/yaiba-debian-amd64.iso` timestamp and boot it.
+The live build script now produces one ISO with a four-entry GRUB menu:
+Live system, Live fail-safe, Yaiba Recovery (local console), Yaiba Recovery
+(serial console). Recovery boots its own kernel+initrd extracted from
+`dist/yaiba-recovery-0.1.0-amd64.iso` into `config/includes.binary/live/`, so it
+never mounts the installed root.
+
+Also installed by `scripts/build-debian-live.sh`:
+
+- `yaiba` (`yaiba-core` via cargo), `/usr/lib/os-release` (ID=yaiba),
+  `/etc/issue`, `/etc/motd`.
+- System zsh: `packaging/zsh/zshrc` -> `/etc/zsh/zshrc`, live-config stage
+  `9990-yaiba-zsh` runs `chsh -s /usr/bin/zsh yaiba`.
+- `yaiba-allp-update.service`/`.timer`: weekly `allp self-update
+  --update-channel stable` (no `allp upgrade`; snapshots come first).
+- Chroot hook `0900-allp.hook.chroot` asserts all of the above exist.
 
 ## Build command that works
 
@@ -41,6 +52,9 @@ docker run --rm --privileged -v "$PWD":/build -w /build debian:trixie bash -lc '
   apt-get update && apt-get -y install build-essential live-build curl \
     ca-certificates grub-pc-bin grub-efi-amd64-bin mtools xorriso isolinux \
     syslinux-common dosfstools squashfs-tools
+  # Network stall guard: debootstrap calls plain wget with no timeout.
+  printf "#!/bin/sh\nn=0\nuntil /usr/bin/wget --timeout=25 --tries=3 \"\$@\"; do n=\$((n+1)); [ \"\$n\" -ge 6 ] && exit 1; sleep 4; done\n" \
+    > /usr/local/bin/wget && chmod +x /usr/local/bin/wget
   curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
   export PATH=/root/.cargo/bin:$PATH
   ./scripts/build-debian-live.sh'
@@ -58,18 +72,25 @@ Gotchas:
   `Do you want to continue? [Y/n] Abort.`
 - `--apt-source-archives false` is required: the `deb-src` index for trixie
   404s on some mirrors and aborts the bootstrap.
-- `debootstrap` can hang forever on a single download (no timeout): run the
-  build under `timeout` with a retry loop, e.g. `timeout 1700` per attempt.
-- The live build tree in `build/debian-live.*` is root-owned and is not
-  removed by the script; remove it with a container when done.
+- `debootstrap` hangs on a stalled download and fails on a flaky one with
+  `Couldn't download packages: ...`: use the `wget` shim above and
+  `--debootstrap-options --cache-dir=...` (the script sets it), so a retry
+  reuses the debs it already fetched.
+- The build tree is fixed at `build/debian-live` on purpose (package cache
+  survives a retry). Consequences: the script removes a stale `.lock` itself,
+  uses `ln -sf` for the timer symlink, and a run interrupted mid-bootstrap
+  needs `rm -rf build/debian-live/{chroot,binary}` before retrying.
+- The tree is root-owned; remove it with a container when done.
 - Recovery ISO is UEFI-only unless `grub-pc-bin` is present on the build host.
 
 ## Not done
 
 - Desktop environment (the live image is console-only), boot splash, GRUB
   title branding.
-- `scripts/build-devdash-deb.sh` needs `packaging/systemd/user/yaiba-devd.service`.
+- Recovery on the ESP for firmware fallback (`\EFI\BOOT\BOOTX64.EFI` in a
+  small FAT partition) is not implemented; recovery currently lives on the ISO.
 - No license file for the Yaiba OS code.
 - Requirements from `docs/requirements.fa.md` not implemented: isolation,
   snapshot-before-upgrade with health check, system status widgets, agent
-  dashboard, VPN manager, media manager.
+  dashboard, VPN manager, media manager. UI spec for the dashboard exists in
+  `docs/devdash-api.md`.
