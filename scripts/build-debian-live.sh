@@ -57,12 +57,49 @@ xorriso -osirrox on -indev "$recovery_iso" \
     -extract /boot/linux config/includes.binary/live/recovery-linux \
     -extract /boot/initramfs.gz config/includes.binary/live/recovery-initramfs.gz
 chmod 644 config/includes.binary/live/recovery-*
+# Boot menu background for both loaders (isolinux and GRUB draw it themselves).
+mkdir -p config/includes.binary/isolinux config/includes.binary/boot/grub
+install -m 644 "$project/packaging/boot/splash.png" \
+    config/includes.binary/isolinux/splash.png \
+    config/includes.binary/boot/grub/splash.png
 cat > config/hooks/live/0950-recovery.binary <<'EOF'
 #!/bin/sh
-# Binary hook: cwd is the ISO tree (binary/).
+# Binary hook: cwd is the ISO tree (binary/). UEFI boots read
+# boot/grub/grub.cfg, BIOS boots read isolinux/live.cfg: the recovery entries
+# and the branding have to go into both, or a BIOS boot shows plain Debian.
 set -eu
 test -s live/recovery-linux
 test -s live/recovery-initramfs.gz
+chmod u+w isolinux/live.cfg isolinux/menu.cfg boot/grub/grub.cfg \
+    boot/grub/live-theme/theme.txt
+test -s isolinux/splash.png && test -s boot/grub/splash.png
+
+sed -i 's/^title-text: .*/title-text: "Yaiba OS 0.1.0"/' boot/grub/live-theme/theme.txt
+sed -i 's/^menu title .*/menu title/' isolinux/menu.cfg
+sed -i \
+    -e 's/menu label \^Live system (amd64)/menu label ^Yaiba OS 0.1.0 (live)/' \
+    -e 's/menu label Live system (amd64 fail-safe mode)/menu label Yaiba OS 0.1.0 (live, fail-safe)/' \
+    isolinux/live.cfg
+sed -i \
+    -e 's/menuentry "Live system (amd64)"/menuentry "Yaiba OS 0.1.0 (live)"/' \
+    -e 's/menuentry "Live system (amd64 fail-safe mode)"/menuentry "Yaiba OS 0.1.0 (live, fail-safe)"/' \
+    boot/grub/grub.cfg
+
+cat >> isolinux/live.cfg <<'MENU'
+
+label yaiba-recovery-local
+	menu label ^Yaiba Recovery (local console)
+	linux /live/recovery-linux
+	initrd /live/recovery-initramfs.gz
+	append rdinit=/recovery-init console=tty0
+
+label yaiba-recovery-serial
+	menu label Yaiba Recovery (serial console)
+	linux /live/recovery-linux
+	initrd /live/recovery-initramfs.gz
+	append rdinit=/recovery-init console=ttyS0,115200n8
+MENU
+
 cat >> boot/grub/grub.cfg <<'MENU'
 
 menuentry 'Yaiba Recovery (local console)' {
@@ -74,6 +111,9 @@ menuentry 'Yaiba Recovery (serial console)' {
     initrd /live/recovery-initramfs.gz
 }
 MENU
+
+test "$(grep -c 'Yaiba Recovery' isolinux/live.cfg)" = 2
+test "$(grep -c 'Yaiba Recovery' boot/grub/grub.cfg)" = 2
 EOF
 chmod 755 config/hooks/live/0950-recovery.binary
 
