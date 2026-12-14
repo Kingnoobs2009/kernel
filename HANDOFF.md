@@ -19,7 +19,7 @@ from docs/backlog.md". End it by updating this file.
   Needs `packaging/allp/LICENSE` (taken from the ALLP repo, MIT).
 - Live Debian image (one ISO, recovery included) builds with `live-build` in a
   privileged container: `dist/yaiba-debian-amd64.iso`, 458 MB,
-  sha256 `3ec318663be74ebcc0a85997410264378874d76d1515de7ac2bccb17e53c7737`
+  sha256 `64ea6cd51f725d052e2c7b424f3ecde707d5e27d5007fed867169958ba9130ee`
   (copy in `~/Downloads/`). Verified by extracting the squashfs (yaiba, allp,
   zsh, timer + symlink, `ID=yaiba`) and by booting both menu paths in QEMU.
 - zsh no longer greets a fresh live session with `zsh-newuser-install`: zsh
@@ -27,6 +27,10 @@ from docs/backlog.md". End it by updating this file.
   ships in the image and the live-config stage copies it into the live home.
   Verified by booting to tty1: automatic login, then
   `┌──(yaiba@yaiba)-[~]` / `└─$`.
+- Prompt colours are Kali's own, taken from kali-defaults `etc/skel/.zshrc`
+  (twoline variant): `%F{%(#.blue.green)}` frame, `%F{%(#.red.blue)}` user@host,
+  bold path, `%(#.%F{red}#.%F{blue}$)` symbol. Non-root: green frame, blue
+  user@host, blue `$`; root: blue frame, red user@host and `#`.
 - Both bootloaders carry the same four entries and the Yaiba splash: UEFI reads
   `boot/grub/grub.cfg`, BIOS reads `isolinux/live.cfg`; editing only the former
   is why a BIOS boot showed plain Debian. Checked with QEMU screendumps of the
