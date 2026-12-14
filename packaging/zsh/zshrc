@@ -7,17 +7,12 @@ zstyle ':vcs_info:git:*' formats ' %F{magenta}(%b)%f'
 precmd() { vcs_info }
 setopt PROMPT_SUBST
 
-if (( EUID == 0 )); then
-    _yaiba_symbol='#'
-    _yaiba_color='red'
-else
-    _yaiba_symbol='$'
-    _yaiba_color='blue'
-fi
-
-PROMPT="%F{green}┌──(%F{$_yaiba_color}%n@%m%f%F{green})-%f%F{green}[%f%F{yellow}%~%f%F{green}]%f\${vcs_info_msg_0_}
-%F{green}└─%f%F{$_yaiba_color}$_yaiba_symbol%f "
-RPROMPT='%F{green}[%f%*%F{green}]%f'
+# Colours are Kali's (kali-defaults etc/skel/.zshrc, two-line variant):
+# frame green, user@host blue, path bold default, blue $ — and blue frame,
+# red user@host, red # for root.
+PROMPT='%F{%(#.blue.green)}┌──(%B%F{%(#.red.blue)}%n@%m%b%F{%(#.blue.green)})-[%B%F{reset}%~%b%F{%(#.blue.green)}]$vcs_info_msg_0_
+%F{%(#.blue.green)}└─%B%(#.%F{red}#.%F{blue}$)%b%F{reset} '
+RPROMPT='%F{%(#.blue.green)}[%B%F{reset}%*%b%F{%(#.blue.green)}]%f'
 
 # Prompt and shell behaviour copied from the user's own zshrc.
 HISTFILE="$HOME/.zsh_history"
