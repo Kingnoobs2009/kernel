@@ -83,8 +83,9 @@ Gotchas:
 - The Debian mirror has bursts of multi-minute stalls: the script keeps
   `Acquire::Retries=10`, `Acquire::http::Timeout=60`,
   `Acquire::http::Pipeline-Depth=0` and retries a failed `lb build` up to
-  three times (live-build resumes at the failed stage), removing `binary/`
-  between attempts.
+  three times. A failed *binary* stage eats `chroot/`, so the retry drops
+  `chroot/`, `binary/` and the stage markers and starts the tree again from
+  `cache/` (packages) and `build/debootstrap-cache` (debs) — both survive.
 - The tree is root-owned; remove it with a container when done.
 - Recovery ISO is UEFI-only unless `grub-pc-bin` is present on the build host.
 

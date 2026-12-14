@@ -127,15 +127,16 @@ test -L /etc/systemd/system/timers.target.wants/yaiba-allp-update.timer
 EOF
 chmod 755 config/hooks/live/0900-allp.hook.chroot
 
-# live-build is resumable: a failed stage reruns, finished ones are skipped.
-# The mirror this builds against has bursts of multi-minute stalls, so retry.
+# live-build is resumable, except a failed binary stage eats chroot/: retry by
+# dropping the tree but keeping cache/ (downloaded packages). The mirror this
+# builds against has bursts of multi-minute stalls, so retry.
 for attempt in 1 2 3; do
     if lb build; then
         built=1
         break
     fi
-    echo "lb build attempt $attempt failed, retrying" >&2
-    rm -rf binary
+    echo "lb build attempt $attempt failed, rebuilding the tree" >&2
+    rm -rf .lock chroot binary chroot.files chroot.packages.install chroot.packages.live
 done
 [[ ${built:-} == 1 ]] || { echo 'lb build failed three times' >&2; exit 1; }
 install -m 644 live-image-amd64.hybrid.iso "$project/dist/yaiba-debian-amd64.iso"
