@@ -31,7 +31,7 @@ mkdir -p "$project/build/debootstrap-cache"
 lb config --mode debian --distribution trixie --architectures amd64 \
     --debootstrap-options "--cache-dir=$project/build/debootstrap-cache" \
     --binary-images iso-hybrid --debian-installer none --iso-volume 'YAIBA_DEBIAN' \
-    --apt-options '-y -o Acquire::Languages=none -o Acquire::Retries=5 -o Acquire::http::Timeout=20' \
+    --apt-options '-y -o Acquire::Languages=none -o Acquire::Retries=10 -o Acquire::http::Timeout=60 -o Acquire::http::Pipeline-Depth=0' \
     --apt-source-archives false \
     --bootappend-live 'boot=live components hostname=yaiba username=yaiba'
 
@@ -127,5 +127,15 @@ test -L /etc/systemd/system/timers.target.wants/yaiba-allp-update.timer
 EOF
 chmod 755 config/hooks/live/0900-allp.hook.chroot
 
-lb build
+# live-build is resumable: a failed stage reruns, finished ones are skipped.
+# The mirror this builds against has bursts of multi-minute stalls, so retry.
+for attempt in 1 2 3; do
+    if lb build; then
+        built=1
+        break
+    fi
+    echo "lb build attempt $attempt failed, retrying" >&2
+    rm -rf binary
+done
+[[ ${built:-} == 1 ]] || { echo 'lb build failed three times' >&2; exit 1; }
 install -m 644 live-image-amd64.hybrid.iso "$project/dist/yaiba-debian-amd64.iso"

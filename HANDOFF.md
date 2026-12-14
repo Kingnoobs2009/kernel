@@ -80,6 +80,11 @@ Gotchas:
   survives a retry). Consequences: the script removes a stale `.lock` itself,
   uses `ln -sf` for the timer symlink, and a run interrupted mid-bootstrap
   needs `rm -rf build/debian-live/{chroot,binary}` before retrying.
+- The Debian mirror has bursts of multi-minute stalls: the script keeps
+  `Acquire::Retries=10`, `Acquire::http::Timeout=60`,
+  `Acquire::http::Pipeline-Depth=0` and retries a failed `lb build` up to
+  three times (live-build resumes at the failed stage), removing `binary/`
+  between attempts.
 - The tree is root-owned; remove it with a container when done.
 - Recovery ISO is UEFI-only unless `grub-pc-bin` is present on the build host.
 
