@@ -1,7 +1,11 @@
 # Handoff for the next AI — Yaiba OS
 
 Date: 2026-12-15. Repository: `~/Documents/yaiba-os` (remote
-`https://github.com/Yaiba-os/kernel.git`, branch `main`, HEAD `1468a6d`).
+`https://github.com/Yaiba-os/kernel.git`, branch `main`, HEAD `da907d4`).
+
+**Status: this is a beta (0.1.0), NOT a final release.** The user was explicit:
+the current image is a beta handed to the next person, not the finished OS.
+
 This file records the user's requests, what was done, what was not, and the
 facts needed to continue without re-reading the chat.
 
@@ -192,7 +196,18 @@ tell the user the ISO is ready locally in `~/Downloads/`.
 7. Release uploads to GitHub from this host are ~96 KB/s; `gh release upload`
    does not resume, and `--clobber` removes the old asset first.
 
-## 8. Key files
+## 8. What to hand to the next person
+
+- Repo: <https://github.com/Yaiba-os/kernel> (source, scripts, docs).
+- This document: `HANDOFF-FOR-NEXT-AI.md` in the repo root.
+- Verified beta image: `~/Downloads/yaiba-debian-amd64.iso` and
+  `dist/yaiba-debian-amd64.iso` in the repo,
+  sha256 `1a43cf7f6a406b4e7bab124fed1c9b7b6903e23bb072342127e84afd26cc9d16`.
+- Release page (beta, ISO upload may still be in flight):
+  <https://github.com/Yaiba-os/kernel/releases/tag/v0.1.0>
+- Build history and gotchas: `HANDOFF.md`.
+
+## 9. Key files
 
 - `scripts/build-debian-live.sh` — live ISO build (branding, ALLP timer, zsh,
   plugin hook `0910-zsh-plugins.hook.chroot`, recovery entries hook
@@ -202,4 +217,4 @@ tell the user the ISO is ready locally in `~/Downloads/`.
 - `packaging/systemd/` — ALLP timer, devdash user unit.
 - `docs/devdash-api.md` — dashboard API spec.
 - `HANDOFF.md` — build history plus the full gotcha list.
-- `dist/yaiba-debian-amd64.iso` (+ `.sha256`) — final image.
+- `dist/yaiba-debian-amd64.iso` (+ `.sha256`) — the beta image.
