@@ -59,9 +59,8 @@ xorriso -osirrox on -indev "$recovery_iso" \
 chmod 644 config/includes.binary/live/recovery-*
 # Boot menu background for both loaders (isolinux and GRUB draw it themselves).
 mkdir -p config/includes.binary/isolinux config/includes.binary/boot/grub
-install -m 644 "$project/packaging/boot/splash.png" \
-    config/includes.binary/isolinux/splash.png \
-    config/includes.binary/boot/grub/splash.png
+install -m 644 "$project/packaging/boot/splash.png" config/includes.binary/isolinux/splash.png
+install -m 644 "$project/packaging/boot/splash.png" config/includes.binary/boot/grub/splash.png
 cat > config/hooks/live/0950-recovery.binary <<'EOF'
 #!/bin/sh
 # Binary hook: cwd is the ISO tree (binary/). UEFI boots read
