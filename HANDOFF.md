@@ -29,7 +29,10 @@ from docs/backlog.md". End it by updating this file.
   GTK layer-shell. See `docs/desktop.md`. A minimal Debian kernel QEMU guest
   with a headless 1440x900 output ran Files, Dev Center with yaiba-dev,
   and foot. Keyboard search, theme switching and virtual pointer input
-  worked. `scripts/test-desktop.sh` passed. No physical GPU or login tested.
+  worked. `scripts/test-desktop.sh` passed in that guest. No physical GPU
+  or login tested. After syncing with main, all four desktop unit tests
+  and the Debian package build passed. Rerun the headless test on a host
+  with Sway and GTK layer-shell installed.
 
 ## Current work in progress
 

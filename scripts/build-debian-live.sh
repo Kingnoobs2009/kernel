@@ -39,7 +39,7 @@ mkdir -p config/includes.chroot/etc/systemd/system/timers.target.wants
 install -m 644 "$project/packaging/systemd/system/yaiba-allp-update.service" \
     "$project/packaging/systemd/system/yaiba-allp-update.timer" \
     config/includes.chroot/etc/systemd/system/
-ln -s ../../yaiba-allp-update.timer \
+ln -sfn ../../yaiba-allp-update.timer \
     config/includes.chroot/etc/systemd/system/timers.target.wants/yaiba-allp-update.timer
 
 # The recovery system boots from the same ISO: same kernel pair, second initrd.
