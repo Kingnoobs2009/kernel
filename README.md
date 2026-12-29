@@ -4,19 +4,14 @@ Build inputs for Yaiba OS, a Debian 13 (trixie) based system: a small
 standalone recovery image, the live Debian image, and the Rust binaries that
 run inside them.
 
-Built images are published as releases:
-<https://github.com/Yaiba-os/kernel/releases>. The `v0.1.0` ISO carries both
-the live system and the recovery environment in one boot menu.
+The current combined **Hyprland desktop candidate** is 0.2.0-rc2.
+See [build and test instructions](docs/desktop-release.md). The older
+[v0.1.0 release](https://github.com/Yaiba-os/kernel/releases/tag/v0.1.0)
+is a separate console milestone.
 
-This repository contains only build inputs and source. Build products (ISOs,
-packages, cargo artifacts) are generated and are not committed.
-
-## Desktop preview
-
-The optional [YAIBA Wayland session](docs/desktop.md) includes a Sway
-configuration, native GTK shell, Files and a read-only Dev Center.
-Build it separately with `./scripts/build-desktop-deb.sh`. The console
-live image is unchanged.
+Build products stay in ignored directories. The desktop source lives in
+Yaiba-os/GUI and is supplied as a separate checkout. The older Sway example
+under desktop/ is not used to produce this image.
 
 ## Layout
 
@@ -31,6 +26,7 @@ live image is unchanged.
 | `scripts/build-iso.sh` | Builds the recovery ISO, no root required |
 | `scripts/build-allp-deb.sh` | Packages the official ALLP release as a Debian package |
 | `scripts/build-debian-live.sh` | Builds the live Debian image with ALLP installed (root + `live-build`) |
+| `scripts/build-desktop-live.sh` | Builds the combined Hyprland live image with the sibling GUI checkout |
 | `scripts/build-devdash-deb.sh` | Packages the developer dashboard daemon |
 | `scripts/run-qemu.sh` | Boots the recovery ISO in QEMU with OVMF |
 | `docs/` | Requirements and backend notes (Persian); `docs/devdash-api.md` is the client spec for UI work |
@@ -41,7 +37,7 @@ live image is unchanged.
 ### Recovery ISO (unprivileged)
 
 Requires `cargo` with the `x86_64-unknown-linux-musl` target, plus `curl`,
-`dpkg-deb`, `cpio`, `gzip`, `xz`, `depmod`, `grub-mkrescue`, `xorriso`,
+`dpkg-deb`, `cpio`, `gzip`, `xz`, `depmod`, `grub-mkimage` with both i386-pc and x86_64-efi modules, `xorriso`,
 `mformat` and `mcopy` (mtools).
 
 ```sh
@@ -93,7 +89,7 @@ Output: `dist/yaiba-debian-amd64.iso`, one ISO with four boot menu entries
 console). The package in `dist/` must be built first
 (`build-debian-live.sh` expects it).
 
-## Verified
+## Previous console image verification
 
 - Recovery ISO boots under UEFI/OVMF, starts the Rust init, mounts `/dev`,
   `/proc` and `/sys`, runs `bash` on the serial console, reports `yaiba status`
@@ -105,10 +101,15 @@ console). The package in `dist/` must be built first
 - Both menu paths of the combined ISO boot in QEMU: live to the login prompt,
   recovery to `yaiba-recovery#` with its own kernel and initramfs.
 
-## Known limitations
+## Desktop candidate
 
-- The recovery ISO is UEFI-only unless `grub-pc-bin` is available on the build
-  host; without the `i386-pc` GRUB modules no legacy BIOS entry is produced.
-- The live image is console-only: no desktop, no installer, no boot splash.
-- Recovery is not on the ESP (no firmware fallback `\EFI\BOOT\BOOTX64.EFI`).
-- There is no license file for the Yaiba OS code itself yet.
+Super+I opens Control Center. Installation is opt-in and accepts a separate
+zero-filled disk only. Test in an isolated VM. The installer creates a personal
+account and separate Btrfs system, home and snapshot subvolumes. For APT
+protection and offline rollback see [the operator guide](docs/desktop-release.md).
+The ISO is unsigned. Secure Boot and encrypted or dual-boot installs are outside
+this candidate. See the [backlog](docs/backlog.md).
+
+Original YAIBA code is distributed under [MIT](LICENSE). Debian packages,
+the Linux kernel, GRUB, third-party tools, fonts and artwork retain their own
+licenses. The GUI comes from a separate checkout.

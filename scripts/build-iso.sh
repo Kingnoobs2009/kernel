@@ -7,7 +7,7 @@ cache=${YAIBA_CACHE_DIR:-"$project/build/cache"}
 mkdir -p "$cache" "$project/build" "$project/dist"
 cache=$(cd "$cache" && pwd)
 
-for command in cargo curl sha256sum dpkg-deb cpio gzip xz depmod grub-mkrescue xorriso mformat mcopy; do
+for command in cargo curl sha256sum dpkg-deb cpio gzip xz depmod grub-mkimage xorriso mformat mmd mcopy; do
     command -v "$command" >/dev/null || { echo "Required tool: $command" >&2; exit 1; }
 done
 
@@ -96,7 +96,7 @@ mkdir -p "$root/root"
 ) > "$image/boot/initramfs.gz"
 
 iso_name=yaiba-recovery-0.1.0-amd64.iso
-grub-mkrescue -o "$work/$iso_name" "$image" -volid YAIBA_RECOVERY
+scripts/master-hybrid.sh "$image" "$work/$iso_name" YAIBA_RECOVERY
 mv -- "$work/$iso_name" "$project/dist/$iso_name"
 (
     cd "$project/dist"

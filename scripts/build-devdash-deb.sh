@@ -33,6 +33,7 @@ mkdir -p "$root/DEBIAN" "$root/usr/bin" "$root/usr/lib/systemd/user" "$root/usr/
 install -m 755 "$CARGO_TARGET_DIR/release/yaiba-dev" "$root/usr/bin/yaiba-dev"
 install -m 644 packaging/systemd/user/yaiba-devd.service "$root/usr/lib/systemd/user/yaiba-devd.service"
 install -m 644 docs/dev-dashboard-backend.fa.md "$root/usr/share/doc/yaiba-devdash/README.md"
+install -m 644 LICENSE "$root/usr/share/doc/yaiba-devdash/copyright"
 cat > "$root/DEBIAN/control" <<'EOF'
 Package: yaiba-devdash
 Version: 0.1.0-1+yaiba1

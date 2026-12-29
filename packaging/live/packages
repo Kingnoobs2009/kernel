@@ -1,0 +1,14 @@
+linux-image-amd64/trixie initramfs-tools busybox live-boot live-config live-config-systemd
+systemd-sysv libnss-systemd libpam-systemd systemd-timesyncd dbus-user-session user-setup
+sudo zsh zsh-autosuggestions zsh-syntax-highlighting fzf git ca-certificates flatpak
+hyprland hyprland-guiutils at-spi2-core hyprlock hypridle xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
+network-manager network-manager-gnome wpasupplicant wireless-regdb bluez blueman
+pipewire-audio wireplumber rtkit brightnessctl power-profiles-daemon lxpolkit
+grim slurp wf-recorder wl-clipboard libnotify-bin gir1.2-notify-0.7
+xdg-user-dirs gvfs gvfs-backends thunar mousepad imv playerctl desktop-file-utils
+libgtk-3-bin libglib2.0-bin libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers mesa-utils
+fonts-dejavu-core keyboard-configuration locales zstd xz-utils pciutils usbutils
+nix-bin nix-setup-systemd psmisc file less nano procps iproute2 udev kmod tzdata
+btrfs-progs dosfstools grub-common grub2-common grub-pc-bin grub-efi-amd64-bin
+fdisk network-manager-openvpn network-manager-openvpn-gnome gstreamer1.0-tools
+bubblewrap parted squashfs-tools gstreamer1.0-plugins-good

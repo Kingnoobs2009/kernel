@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+# Live-config creates the ephemeral account before this component.
+grep -qw boot=live /proc/cmdline || exit 0
+id yaiba >/dev/null
+usermod -L -s /usr/bin/zsh -aG nix-users yaiba
+for file in .zprofile .zshrc; do
+    if [ ! -e "/home/yaiba/$file" ]; then
+        install -o yaiba -g yaiba -m 0644 "/etc/skel/$file" "/home/yaiba/$file"
+    fi
+done

@@ -1,0 +1,340 @@
+#!/usr/bin/python3 -I
+"""Blank-disk installation, APT protection and offline restore for YAIBA."""
+import argparse
+import contextlib
+import ctypes
+import fcntl
+import getpass
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import stat
+import subprocess as sp
+import sys
+import tempfile
+import time
+
+MINIMUM = 8 * 1024**3
+DISK = r"/dev/(?:[sv]d[a-z]+|nvme[0-9]+n[0-9]+)"
+LIVE = Path("/usr/share/yaiba-live/ephemeral")
+RECORD = Path("/etc/yaiba-installed")
+SHOTS = Path("/.snapshots")
+MEDIA = Path("/run/live/medium")
+ENV = dict(PATH="/usr/sbin:/usr/bin:/sbin:/bin", LC_ALL="C.UTF-8", HOME="/root")
+
+
+def check(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def run(*args, **kw):
+    return sp.run(args, check=True, env=ENV, **kw)
+
+
+def read(*args):
+    return run(*args, stdout=sp.PIPE, text=True).stdout.strip()
+
+
+def details(path=None):
+    cmd = ["lsblk", "--json", "--tree", "--bytes", "--paths", "--output",
+           "PATH,TYPE,SIZE,RO,RM,MOUNTPOINTS,FSTYPE,PTTYPE,MODEL,SERIAL,MAJ:MIN"]
+    return json.loads(read(*cmd, *([path] if path else [])))["blockdevices"]
+
+
+def candidate(d):
+    return (re.fullmatch(DISK, d["path"]) and d["type"] == "disk"
+            and not d["ro"] and not d["rm"] and not d.get("children")
+            and not d["fstype"] and not d["pttype"] and not any(d["mountpoints"])
+            and d["size"] >= MINIMUM)
+
+
+def inspect(path):
+    check(re.fullmatch(DISK, path), "Specify a whole non-removable disk.")
+    rows = details(path)
+    check(len(rows) == 1, "Disk is partitioned or busy.")
+    d = rows[0]
+    check(candidate(d) and d["path"] == path, "Need a blank, unused disk of at least 8 GiB.")
+    check(not read("wipefs", "-n", "-O", "TYPE", "--noheadings", path), "Existing signatures.")
+    dev = Path("/sys/class/block") / Path(path).name
+    check(not any((dev/"holders").iterdir()), "Device in use.")
+    return (d["maj:min"], d["size"], d["serial"], (dev/"diskseq").read_text().strip())
+
+
+def verify_zero(stream, size):
+    block = bytes(4 * 1024**2)
+    while size:
+        take = min(size, len(block))
+        check(stream.read(take) == block[:take], "Target contains data or a short read occurred.")
+        size -= take
+
+
+def confirm(text):
+    check(sys.stdin.isatty() and sys.stdout.isatty(), "An interactive terminal is required.")
+    check(input("Type exactly " + text + " to proceed: ") == text, "Cancelled.")
+
+
+def identity(name):
+    check(re.fullmatch(r"[a-z][a-z0-9_-]{0,30}", name) and name not in ("root", "yaiba"),
+          "Choose a personal lowercase login other than root or yaiba.")
+    for db in ("passwd", "group"):
+        check(sp.run(["getent", db, name], env=ENV, stdout=sp.DEVNULL).returncode == 2,
+              "That name is already in use.")
+
+
+def part(path, number):
+    return path + ("p" if path[-1].isdigit() else "") + str(number)
+
+
+def uuid(path):
+    value = read("blkid", "-s", "UUID", "-o", "value", path)
+    check(re.fullmatch(r"[a-fA-F0-9-]{9,36}", value), "Missing UUID.")
+    return value
+
+
+def mounted(stack, source, dest, *flags):
+    dest.mkdir(parents=True, exist_ok=True)
+    run("mount", *flags, source, dest)
+    stack.callback(run, "umount", dest)
+
+
+def write(root, path, text):
+    target = root/path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text)
+    target.chmod(0o644)
+
+
+def setup(stack, top, root, drive, esp, fs, login, password):
+    version = os.uname().release
+    print("Extracting the verified system...", flush=True)
+    run("unsquashfs", "-f", "-no-progress", "-processors", "2", "-d", root,
+        MEDIA/"live/filesystem.squashfs")
+    (root/"usr/share/yaiba-live/ephemeral").unlink()
+    for path in ("etc/systemd/system/basic.target.wants/live-config.service",
+                 "usr/lib/live/config/9980-yaiba", "etc/skel/Welcome.txt"):
+        (root/path).unlink(missing_ok=True)
+    check(not (root/"home/yaiba").exists(), "Unexpected live account.")
+    for name in ("vmlinuz", "initrd.img"):
+        target = root/"boot"/(name + "-" + version)
+        shutil.copyfile(MEDIA/"live"/name, target)
+        target.chmod(0o600 if name == "initrd.img" else 0o644)
+        (root/name).symlink_to("boot/" + target.name)
+    check((root/"usr/lib/modules"/version).is_dir(), "Kernel/modules mismatch.")
+    write(root, "etc/fstab", f"""UUID={fs} / btrfs defaults,subvol=@root 0 0
+UUID={fs} /home btrfs defaults,subvol=@home 0 0
+UUID={fs} /.snapshots btrfs defaults,nodev,nosuid,noexec,subvol=@snapshots 0 0
+UUID={uuid(esp)} /boot/efi vfat umask=0077 0 2
+""")
+    write(root, "etc/yaiba-installed", fs + "\n")
+    write(root, "etc/hostname", "yaiba\n")
+    write(root, "etc/hosts", "127.0.0.1 localhost\n127.0.1.1 yaiba\n::1 localhost ip6-localhost\n")
+    write(root, "etc/motd", "YAIBA Desktop   |   Super+Enter Terminal   Super+2 Dev Center\n")
+    write(root, "etc/skel/.zprofile", """if [[ -o interactive && -z $WAYLAND_DISPLAY && -z $DISPLAY && $TTY == /dev/tty1 ]]; then
+    yaiba-session
+    print 'Desktop stopped. Run yaiba-session to restart or exit to log out.'
+fi
+""")
+    write(root, "etc/default/grub.d/yaiba.cfg", """GRUB_DISTRIBUTOR=YAIBA
+GRUB_TIMEOUT=4
+GRUB_DISABLE_OS_PROBER=true
+GRUB_CMDLINE_LINUX_DEFAULT="quiet"
+""")
+    (root/".snapshots").mkdir(mode=0o700, exist_ok=True)
+    mounted(stack, esp, root/"boot/efi")
+    mounted(stack, top/"@home", root/"home", "--bind")
+    for folder in ("dev", "proc", "sys", "run/udev", "dev/pts"):
+        mounted(stack, "/" + folder, root/folder, "--bind")
+    run("chroot", root, "useradd", "-m", "-s", "/usr/bin/zsh", "-G", "sudo,nix-users", login)
+    run("chroot", root, "chpasswd", input=(login + ":" + password + "\n").encode())
+    run("chroot", root, "usermod", "-L", "root")
+    run("chroot", root, "visudo", "-c")
+    print("Writing GRUB for BIOS and UEFI...", flush=True)
+    run("chroot", root, "grub-install", "--target=i386-pc", "--recheck", drive)
+    run("chroot", root, "grub-install", "--target=x86_64-efi", "--removable",
+        "--no-nvram", "--efi-directory=/boot/efi", "--recheck")
+    run("chroot", root, "update-grub")
+    config = root/"boot/grub/grub.cfg"
+    run("grub-script-check", config)
+    check("subvol=@root" in config.read_text() and (root/"boot/efi/EFI/BOOT/BOOTX64.EFI").is_file(),
+          "Boot configuration was not completed.")
+    write(root, "etc/apt/apt.conf.d/80yaiba-protection",
+          'DPkg::Pre-Invoke { "/usr/local/sbin/yaiba-disk snapshot"; };\n'
+          'DPkg::Post-Invoke { "/usr/local/sbin/yaiba-disk health"; };\n')
+    run("sync")
+
+
+def install(drive, login):
+    identity(login)
+    start = inspect(drive)
+    check((MEDIA/"live/filesystem.squashfs").is_file(), "Boot the official live image first.")
+    check((MEDIA/".disk/info").read_text().strip() == "YAIBA Live Desktop 0.2.0-rc2 amd64",
+          "Unexpected boot medium.")
+    print("Target", drive, "size", start[1], "serial", repr(start[2]), flush=True)
+    print("GPT • BIOS + EFI • Btrfs • unencrypted • no dual boot.")
+    confirm("install " + drive)
+    password = getpass.getpass("Set password (12 or more characters): ")
+    check(12 <= len(password) <= 128 and all(c.isprintable() and c != ":" for c in password)
+          and password == getpass.getpass("Repeat password: "), "Invalid or mismatched password.")
+    run("sha256sum", "--strict", "-c", "SHA256SUMS", cwd=MEDIA)
+    print("Checking every sector for existing data...", flush=True)
+    with os.fdopen(os.open(drive, os.O_RDONLY | os.O_EXCL | os.O_NOFOLLOW), "rb") as stream:
+        verify_zero(stream, start[1])
+    check(inspect(drive) == start, "The device changed during preflight.")
+    print("Partitioning verified blank disk", drive, flush=True)
+    run("parted", "-s", drive, "mklabel", "gpt", "mkpart", "BIOS", "1MiB", "3MiB",
+        "set", "1", "bios_grub", "on", "mkpart", "EFI", "fat32", "3MiB", "515MiB",
+        "set", "2", "esp", "on", "mkpart", "YAIBA", "btrfs", "515MiB", "100%")
+    run("udevadm", "settle", "--timeout=30")
+    esp, data = part(drive, 2), part(drive, 3)
+    for path in (esp, data):
+        check(read("lsblk", "-dnpo", "PKNAME", path) == drive, "Partition parent changed.")
+    run("mkfs.fat", "-F", "32", "-n", "YAIBA_EFI", esp)
+    run("mkfs.btrfs", "-K", "-L", "YAIBA_ROOT", data)
+    with tempfile.TemporaryDirectory(dir="/run") as tmp, contextlib.ExitStack() as mounts:
+        top, root = Path(tmp)/"top", Path(tmp)/"system"
+        mounted(mounts, data, top, "-o", "subvolid=5")
+        for sub in ("@root", "@home", "@snapshots"):
+            run("btrfs", "subvolume", "create", top/sub)
+        (top/"@snapshots").chmod(0o700)
+        mounted(mounts, data, root, "-o", "subvol=@root")
+        setup(mounts, top, root, drive, esp, uuid(data), login, password)
+    print("Installation complete. Remove the live medium and boot the new disk.", flush=True)
+
+
+def verify_layout():
+    check(not LIVE.exists() and RECORD.is_file(), "Requires a YAIBA installation.")
+    fs = RECORD.read_text().strip()
+    for path, sub in (("/", "/@root"), ("/home", "/@home"), ("/.snapshots", "/@snapshots")):
+        row = read("findmnt", "-rn", "-M", path, "-o", "FSTYPE,UUID,FSROOT").split()
+        check(row == ["btrfs", fs, sub], "Missing or unexpected subvolume " + path)
+    st = SHOTS.stat()
+    check(st.st_uid == 0 and not st.st_mode & 0o077, "Unsafe snapshot permissions.")
+
+
+def health():
+    verify_layout()
+    check(not read("dpkg", "--audit"), "Incomplete package transaction.")
+    for path in ("/usr/bin/yaiba-session", "/usr/bin/Hyprland", "/usr/bin/yaiba-dev",
+                 "/usr/share/yaiba-shell/shell.py", "/usr/bin/sudo"):
+        check(os.access(path, os.X_OK), "Missing executable " + path)
+    check(Path("/usr/bin/sudo").stat().st_mode & stat.S_ISUID, "sudo lost setuid.")
+    for path in ("/vmlinuz", "/initrd.img", "/boot/grub/grub.cfg", "/boot/efi/EFI/BOOT/BOOTX64.EFI"):
+        check(Path(path).is_file() and Path(path).stat().st_size, "Missing " + path)
+    run("grub-script-check", "/boot/grub/grub.cfg")
+    check(json.loads(read("yaiba", "status", "--json"))["memory_total_kib"] > 0,
+          "Status probe failed.")
+    print("YAIBA health check passed.")
+
+
+def snapshot():
+    verify_layout()
+    check(shutil.disk_usage("/").free >= 1024**3, "Less than 1 GiB free. Review disk usage.")
+    path = SHOTS/(time.strftime("before-%Y%m%d-%H%M%S-", time.gmtime()) + secrets.token_hex(4))
+    run("btrfs", "subvolume", "snapshot", "-r", "/", path)
+    check(read("btrfs", "property", "get", "-ts", path, "ro") == "ro=true",
+          "Snapshot is not read-only.")
+    print("Before upgrade:", path)
+
+
+def verify_sub(path):
+    check(not path.is_symlink() and path.is_dir() and path.stat().st_uid == 0,
+          "Invalid subvolume " + str(path))
+    run("btrfs", "subvolume", "show", path, stdout=sp.DEVNULL)
+
+
+def exchange(a, b):
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.renameat2(-100, os.fsencode(a), -100, os.fsencode(b), 2):
+        raise OSError(ctypes.get_errno(), "Atomic exchange unavailable. Original root retained.")
+
+
+def recovery(device, selected):
+    check(re.fullmatch(r"/dev/(?:[sv]d[a-z]+3|nvme[0-9]+n[0-9]+p3)", device),
+          "Select the third partition of a YAIBA disk.")
+    rows = details(device)
+    check(len(rows) == 1, "Partition is busy.")
+    d = rows[0]
+    check(d["type"] == "part" and d["fstype"] == "btrfs" and not d.get("children")
+          and not any(d["mountpoints"]) and not d["ro"], "Choose an unmounted YAIBA partition.")
+    fs = uuid(device)
+    check(read("blkid", "-s", "LABEL", "-o", "value", device) == "YAIBA_ROOT", "Wrong label.")
+    if selected:
+        check(re.fullmatch(r"before-[0-9]{8}-[0-9]{6}-[a-f0-9]{8}", selected),
+              "Invalid restore point.")
+        confirm(f"restore {device} {selected}")
+    with tempfile.TemporaryDirectory(dir="/run") as tmp, contextlib.ExitStack() as stack:
+        top = Path(tmp)/"tree"
+        opts = "subvolid=5,nodev,nosuid,noexec" + ("" if selected else ",ro,rescue=nologreplay")
+        mounted(stack, device, top, "-o", opts)
+        root, shots = top/"@root", top/"@snapshots"
+        for path in (root, shots, top/"@home"):
+            verify_sub(path)
+        check((root/"etc/yaiba-installed").read_text().strip() == fs, "Unexpected root UUID.")
+        if not selected:
+            for path in sorted(shots.glob("before-*")):
+                print(path.name)
+            return
+        src = shots/selected
+        verify_sub(src)
+        check(read("btrfs", "property", "get", "-ts", src, "ro") == "ro=true",
+              "Restore source must be read-only.")
+        check((src/"etc/yaiba-installed").read_text().strip() == fs and
+              (src/"boot/grub/grub.cfg").is_file() and (src/"vmlinuz").is_file()
+              and (src/"initrd.img").is_file(), "Snapshot is not bootable.")
+        previous = top/("@previous-" + secrets.token_hex(6))
+        run("btrfs", "subvolume", "snapshot", src, previous)
+        exchange(previous, root)
+        run("sync")
+        print("Restored", selected, "Previous root kept as", previous.name, "Home unchanged.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    for name in ("plan", "health", "snapshot", "list"):
+        commands.add_parser(name)
+    cmd = commands.add_parser("install")
+    cmd.add_argument("drive")
+    cmd.add_argument("login")
+    for action in ("points", "restore"):
+        cmd = commands.add_parser(action)
+        cmd.add_argument("partition")
+        if action == "restore":
+            cmd.add_argument("snapshot")
+    args = parser.parse_args()
+    check(os.geteuid() == 0, "Use sudo.")
+    with open("/run/yaiba-disk.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if args.action == "plan":
+            print("Disk candidates only. Every byte must be zero before installation.")
+            for d in details():
+                if d["type"] == "disk":
+                    print(d["path"], d["size"], repr(d["model"]), repr(d["serial"]),
+                          "candidate" if candidate(d) else "excluded")
+            print("Usage: sudo yaiba-disk install DEVICE LOGIN")
+        elif args.action in ("install", "points", "restore"):
+            check(LIVE.is_file() and "boot=live" in Path("/proc/cmdline").read_text().split(),
+                  "Boot YAIBA Live to perform this operation.")
+            if args.action == "install":
+                install(args.drive, args.login)
+            else:
+                recovery(args.partition, getattr(args, "snapshot", None))
+        elif args.action == "list":
+            verify_layout()
+            for item in sorted(SHOTS.glob("before-*")):
+                print(item.name)
+        elif args.action == "health":
+            health()
+        else:
+            snapshot()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, KeyError, OSError, sp.CalledProcessError, EOFError, KeyboardInterrupt) as exc:
+        sys.exit(f"YAIBA stopped. Check the disk before retrying. {exc}")

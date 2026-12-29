@@ -1,87 +1,58 @@
 # Handoff
 
-Start each session by reading `AGENTS.md`, this file, and the next item in
-`docs/backlog.md`. Work on one backlog item per session. Update this file at
-session end; keep it under about 100 lines. Build products stay out of git.
+Read AGENTS.md first. Keep generated files under build/ and dist/.
+Use docs/backlog.md for open work. Keep this handoff under 100 lines.
 
-## Current state
+## Current milestone
 
-- Yaiba OS is a Debian 13 (trixie) beta, version 0.1.0.
-- Recovery ISO: `./scripts/build-iso.sh` builds
-  `dist/yaiba-recovery-0.1.0-amd64.iso` from SHA-256-pinned Debian inputs.
-  Boot-tested in QEMU/OVMF: Rust PID 1, `/dev` and `/proc`, shell,
-  `yaiba status`, and clean poweroff.
-- Combined live ISO: `./scripts/build-debian-live.sh` builds
-  `dist/yaiba-debian-amd64.iso` with live Yaiba, ALLP, zsh configuration and
-  independent Recovery kernel/initramfs. Previously BIOS and UEFI boot-tested.
-- ALLP self-update timer runs weekly. Do not run `allp upgrade` automatically
-  until snapshot-before-upgrade is implemented.
-- `yaiba-devdash` Debian package was built and installed on the development
-  host. `yaiba-devd.service` was enabled and started with systemd --user;
-  systemd reported `active (running)`, and `yaiba-dev ping` returned
-  `{"api_version":1,"status":"ready"}`. The package smoke test passed
-  package contents, CLI help, daemon startup, ping, and socket permissions.
-  The dashboard UI is not implemented; the desktop preview is packaged
-  separately and is not integrated into the live image.
-- Recovery has a Btrfs rollback demo using a temporary loopback disk only.
+- Desktop 0.2.0-rc2 for amd64. Debian 13, Hyprland 0.55.2, separate
+  Yaiba-os/GUI package 0.5.0-1+workspace2.hyprland6. Recovery stays at
+  0.1.0. Preserve v0.1.0 and its assets. The RC2 source integration is
+  separate from the ISO release. Use the private RC2 GUI patch as described
+  in docs/desktop-release.md when preparing the sibling checkout.
+- Final local ISO SHA-256
+  d75f5d373ba4b9e80b63368e2ef81b4ba04f487135b6d147829840413f4a34ec
+- The original code uses MIT. Installed GUI Python files are approved for
+  inclusion in the ISO. Keep private repository history and review patches
+  outside public assets. Consult docs/desktop-release.md for operator steps.
+- This build used a verified RC1 root in an isolated Debian VM, updated
+  packages, packaging/live/configure, scripts/assemble-desktop.sh and
+  scripts/verify-desktop-iso.sh. The Rust binaries, ALLP 0.6.11 package
+  and independent Recovery payload are unchanged. ALLP timer stays off.
+- Live-config creates an ephemeral account with passwordless sudo on the
+  live medium. The actual account and boot=live matter in 9980-yaiba.
+  Session exit falls back to the shell. Installed systems use a personal
+  account at tty1, a locked root password and first-run Control Center.
 
-## Completed: Recovery snapshot primitives
+## Verification
 
-- Added `src/bin/recovery/snapshot.rs` and wired commands in
-  `src/bin/yaiba-recovery.rs`.
-- `recovery snapshot list <mount>` lists nested Btrfs subvolumes and snapshots
-  using `btrfs subvolume list -a -o`.
-- `recovery snapshot create <mount> <source> <name>` creates read-only
-  snapshots under the existing `@snapshots` subvolume.
-- Both commands require a Btrfs top-level mount (root ID 5), an existing
-  `@snapshots` subvolume, and an existing source subvolume.
-- They do not mount disks, select devices, or alter the default subvolume.
-- `cargo check --locked --bin yaiba-recovery` passed.
-- `cargo fmt --check` passed after running `cargo fmt`.
-- Recovery ISO rebuilt successfully and boot-tested in QEMU/OVMF.
-- Tested using a disposable 512 MiB Btrfs disk:
-  - Listed `@root`, `@snapshots`, and nested snapshots.
-  - Created a read-only snapshot successfully.
-  - Verified `ro=true` and preserved file contents.
-  - Confirmed writes fail with `Read-only file system`.
-  - Confirmed duplicate snapshot names are rejected.
-- No real system disk was used.
+- All five boot entries exercised in QEMU across BIOS and OVMF. Desktop,
+  software rendering, live console, local Recovery and serial Recovery.
+  yaiba-check passed in the graphical Live session.
+- Blank 8 GiB virtual disk install with both GRUB targets. A second install
+  was refused. APT pre/post hooks ran in the installed root, then Live
+  restored a read-only Btrfs point, retained the former root and preserved
+  the home marker. Booted this restored disk to BIOS login and UEFI desktop.
+- 128 GUI tests, six GTK tests, 16 styles, 20 icons, daemon fixtures and
+  ten disk guard tests passed. Live checks covered project isolation,
+  a real user service, WAV decoding to a fake sink, Nix profile changes
+  and a local offline derivation. A privileged NetworkManager test used the
+  GUI adapter to connect, ping and disconnect a local WireGuard peer.
+- Two graphical Live poweroffs reached power down with a virtio-gpu queue
+  warning. Plain VGA console poweroff reported a busy Live loop device.
+  Preserve these observations for physical graphics and shutdown testing.
+- APT hooks exclude direct dpkg and ALLP. Snapshots exclude home and ESP.
+  Keep separate backups. No automatic pruning, encryption or dual boot.
 
-## Completed: yaiba-dev daemon packaging
+## Next step
 
-- Built `dist/yaiba-devdash_0.1.0-1+yaiba1_amd64.deb` with
-  `./scripts/build-devdash-deb.sh`.
-- `./scripts/test-devdash-package.sh` passed package contents, CLI help,
-  daemon startup, ping, and Unix socket permission checks.
-- Installed the package with APT on the development host.
-- Enabled and started `yaiba-devd.service` using systemd --user; verified
-  `active (running)` and `yaiba-dev ping` returned API version 1 / ready.
-- Packaging and local daemon operation are verified; no dashboard UI exists
-  yet.
-
-## Next work
-
-- Connect system status widgets to data from `yaiba`.
-- Integrate snapshot creation before every system upgrade.
-- Add post-upgrade health checks and a visible rollback workflow.
-- Do not enable automatic upgrades until snapshot integration is tested.
-
-## Important constraints / gotchas
-
-- Rust 1.85 from Debian 13 is too old for this codebase; use rustup Rust 1.88+.
-- Recovery ships its own kernel and initramfs; it does not mount the installed
-  system automatically.
-- Recovery ISO is UEFI-only unless `grub-pc-bin` is available at build time.
-- The live-build tree `build/debian-live` is root-owned. A failed/interrupted
-  build may require clearing stale `chroot/`, `binary/`, and `.build` stage
-  markers while preserving caches.
-- When unpacking/remastering `filesystem.squashfs`, preserve root ownership
-  and sudo's setuid bit; do the operation as root.
-
-## Not done
-
-- Installer and on-disk Yaiba Btrfs layout.
-- Snapshot-before-upgrade integration, post-upgrade health checks, and actual
-  rollback activation/default-subvolume switching.
-- Desktop integration in the live image, first-run setup, isolation, system
-  status widgets, agent dashboard, VPN/media manager, and Yaiba OS license.
+- Run scripts/build-desktop-live.sh with a clean sibling GUI checkout in
+  a networked disposable Debian 13 VM. It needs Rust 1.88+, the musl target
+  and both GRUB platforms. Moving archives may change package versions.
+  Regenerate manifests, sources and checksums for new bytes and repeat QA.
+- Review hardware, shutdown, audio output, external network and VPN,
+  user authorization and real project dependencies. Use disposable devices.
+- The RC2 Debian source pool was staged and verified against 1,703 records
+  from signed indexes. Review the final distribution set with the notices.
+  Only use an authorized existing release key on a trusted signing host.
+  The candidate is unsigned and lacks Secure Boot support.

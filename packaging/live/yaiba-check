@@ -1,0 +1,12 @@
+#!/bin/bash
+# Run as the session owner in a dedicated YAIBA test session.
+set -euo pipefail
+[[ $EUID -ne 0 && ${YAIBA_SESSION:-} == hyprland && -n ${WAYLAND_DISPLAY:-} ]] || exit 77
+yaiba status --json
+allp --version
+yaiba-dev ping
+systemctl --user is-active yaiba-devd.service
+test -z "$(dpkg --audit)"
+test "$(stat -c %a "$XDG_RUNTIME_DIR/yaiba/devd.sock")" = 600
+/usr/bin/python3 -B /usr/share/yaiba-live/scripts/test-hypr-live.py
+/usr/bin/python3 -B /usr/share/yaiba-live/scripts/test-widgets.py

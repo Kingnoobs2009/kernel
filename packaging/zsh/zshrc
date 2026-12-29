@@ -29,7 +29,8 @@ alias cls='clear'
 # powerlevel10k draws its prompt with Nerd Font icons, which the VGA console
 # does not have. There the Kali-style prompt below takes over; anywhere else
 # (SSH, a terminal with a Nerd Font) this is the user's own p10k setup.
-if [[ $TERM == linux ]]; then
+# Live sessions have no Nerd Font and must not fetch gitstatusd.
+if [[ $TERM == linux || -f /usr/share/yaiba-live/ephemeral ]]; then
     PROMPT='%F{%(#.blue.green)}┌──(%B%F{%(#.red.blue)}%n@%m%b%F{%(#.blue.green)})-[%B%F{reset}%~%b%F{%(#.blue.green)}]
 %F{%(#.blue.green)}└─%B%(#.%F{red}#.%F{blue}$)%b%F{reset} '
 else

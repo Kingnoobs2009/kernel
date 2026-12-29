@@ -1,0 +1,12 @@
+#!/bin/bash
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C.UTF-8
+trap 'read -r -p "Press Enter to close. " || true' EXIT
+[[ $EUID -eq 0 && -f /usr/share/yaiba-live/ephemeral ]] || exit 1
+echo 'YAIBA Desktop  •  Install to a separate blank disk'
+echo 'The disk must contain only zeros. There is no erase mode or encryption.'
+yaiba-disk plan
+read -r -p 'Disk path (leave empty to cancel): ' target
+[[ -n "$target" ]] || exit 0
+read -r -p 'Personal login name: ' login
+yaiba-disk install -- "$target" "$login"

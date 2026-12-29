@@ -1,0 +1,47 @@
+title-text: ""
+desktop-color: "#101725"
+desktop-image: "background.png"
++ label {
+    left = 12%+92
+    top = 13%+1
+    text = "YAIBA"
+    font = "DejaVu Sans Bold 32"
+    color = "#f5f5fb"
+}
++ label {
+    left = 12%+94
+    top = 13%+46
+    text = "LIVE DESKTOP     /     0.2.0 RC2     /     AMD64"
+    font = "DejaVu Sans Regular 15"
+    color = "#ffad91"
+}
++ boot_menu {
+    left = 12%
+    top = 33%
+    width = 78%
+    height = 50%
+    item_color = "#b5c3d6"
+    selected_item_color = "#ffad91"
+    item_font = "DejaVu Sans Regular 19"
+    item_height = 37
+    item_padding = 4
+    item_spacing = 6
+    icon_width = 8
+    icon_height = 8
+    item_icon_space = 0
+}
++ label {
+    left = 12%
+    top = 87%
+    text = "Arrow keys to choose     /     Enter to start"
+    color = "#aab7ca"
+    font = "DejaVu Sans Regular 15"
+}
++ label {
+    id = "__timeout__"
+    left = 68%
+    top = 87%
+    text = "Starting in %d s"
+    color = "#ffad91"
+    font = "DejaVu Sans Regular 15"
+}

@@ -1,0 +1,4 @@
+if [[ -o interactive && -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} && ${TTY:-} == /dev/tty1 ]]; then
+    /usr/local/bin/yaiba-start
+    print 'YAIBA console · run yaiba-session to start the desktop.'
+fi

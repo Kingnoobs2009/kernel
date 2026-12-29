@@ -1,0 +1,103 @@
+#!/bin/bash
+# Runs only in the disposable Debian image populated by build-desktop-live.sh.
+set -euo pipefail
+cd /tmp/yaiba-image
+[[ -f .yaiba-disposable && ! -d /run/systemd/system && $EUID == 0 ]]
+for name in yaiba-shell yaiba-devdash allp hyprland live-boot live-config live-config-systemd user-setup dbus-user-session libpam-systemd; do
+    [[ $(dpkg-query -W -f=' ${db:Status-Status}' "$name") == ' installed' ]]
+done
+[[ $(dpkg-query -W -f='${Version}' yaiba-shell) == '0.5.0-1+workspace2.hyprland6' ]]
+install -m 755 yaiba /usr/bin/yaiba
+install -Dm644 LICENSE /usr/share/doc/yaiba-live/copyright
+install -Dm755 live/yaiba-disk /usr/local/sbin/yaiba-disk
+install -Dm755 live/yaiba-setup /usr/local/sbin/yaiba-setup
+for tool in yaiba-isolate btrfs grub-install mkfs.fat parted unsquashfs gst-launch-1.0; do command -v "$tool" >/dev/null; done
+getent group nix-users >/dev/null
+install -Dm755 live/yaiba-start /usr/local/bin/yaiba-start
+install -Dm755 live/9980-yaiba /usr/lib/live/config/9980-yaiba
+install -Dm644 live/zprofile /etc/skel/.zprofile
+install -Dm644 zsh/zshrc /etc/zsh/zshrc
+install -Dm644 zsh/p10k.zsh /etc/zsh/p10k.zsh
+echo '# See /etc/zsh/zshrc' >/etc/skel/.zshrc
+mkdir -p /usr/share/zsh/plugins
+cp -a plugins/. /usr/share/zsh/plugins/
+for asset in fzf-tab/fzf-tab.zsh powerlevel10k/powerlevel10k.zsh-theme zsh-completions/src; do
+    test -e "/usr/share/zsh/plugins/$asset"
+done
+install -Dm644 system/yaiba-allp-update.timer /etc/systemd/system/yaiba-allp-update.timer
+install -Dm644 system/yaiba-allp-update.service /etc/systemd/system/yaiba-allp-update.service
+# No network updates in an ephemeral release image.
+mkdir -p /etc/systemd/user/default.target.wants /etc/systemd/system/basic.target.wants
+ln -sfn /usr/lib/systemd/user/yaiba-devd.service /etc/systemd/user/default.target.wants/
+ln -sfn /usr/lib/systemd/system/live-config.service /etc/systemd/system/basic.target.wants/
+cat >/usr/lib/os-release <<'OS'
+PRETTY_NAME="YAIBA OS 0.2.0-rc2"
+NAME="YAIBA OS"
+VERSION_ID="0.2.0-rc2"
+VERSION_CODENAME=trixie
+ID=yaiba
+ID_LIKE=debian
+HOME_URL="https://github.com/Yaiba-os"
+BUG_REPORT_URL="https://github.com/Yaiba-os/kernel/issues"
+OS
+ln -sfn ../usr/lib/os-release /etc/os-release
+printf 'YAIBA OS 0.2.0-rc2  \\n  \\l\n' >/etc/issue
+cat >/etc/motd <<'TXT'
+YAIBA Live Desktop   •   Debian 13
+Temporary session. Anyone at the console has administrator access.
+Save your work elsewhere before shutdown. Super+I opens Setup.
+Super+Space  Apps    Super+A  Quick Settings    Super+2  Dev Center
+TXT
+install -Dm644 /etc/motd /etc/skel/Welcome.txt
+test -x /usr/bin/yaiba-session
+test -s /usr/share/wayland-sessions/yaiba.desktop
+test -x /usr/share/yaiba-shell/supervisor.py
+test -x /usr/bin/yaiba-dev
+test -x /usr/bin/allp
+test -x /usr/bin/zsh
+test -s /usr/lib/systemd/system/live-config.service
+/usr/bin/yaiba status --json
+/usr/bin/allp --version
+/usr/bin/yaiba-dev --help >/dev/null
+zsh -n /etc/skel/.zprofile
+test -z "$(dpkg --audit)"
+apt-get check
+mkdir -p /usr/share/doc/yaiba-live
+mkdir -p /usr/share/yaiba-live
+touch /usr/share/yaiba-live/ephemeral
+dpkg-query -W -f='${binary:Package}\t${Version}\n' > /usr/share/doc/yaiba-live/packages.tsv
+install -m755 live/yaiba-check /usr/local/bin/yaiba-check
+mkdir -p /usr/share/yaiba-live/scripts
+ln -sfn ../yaiba-shell /usr/share/yaiba-live/desktop
+install -m644 gui/scripts/{test-hypr-live,test-widgets}.py /usr/share/yaiba-live/scripts/
+# DesktopNames is a display-manager session key, not an application key.
+grep -qx "DesktopNames=Hyprland;YAIBA;" /usr/share/wayland-sessions/yaiba.desktop
+sed "/^DesktopNames=/d" /usr/share/wayland-sessions/yaiba.desktop > validation.desktop
+desktop-file-validate validation.desktop
+desktop-file-validate /usr/share/applications/yaiba-hub.desktop
+test -x /usr/lib/user-setup/user-setup-apply
+test -x /usr/lib/systemd/system-generators/live-config-getty-generator
+mkdir -p /etc/apt/sources.list.d
+cat >/etc/apt/sources.list.d/debian.sources <<'SRC'
+Types: deb
+URIs: https://deb.debian.org/debian
+Suites: trixie trixie-updates trixie-backports
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: https://security.debian.org/debian-security
+Suites: trixie-security
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+SRC
+: >/etc/apt/sources.list
+: >/etc/machine-id
+rm -f /var/lib/dbus/machine-id /var/lib/systemd/random-seed /usr/sbin/policy-rc.d
+ln -s /etc/machine-id /var/lib/dbus/machine-id
+rm -f /etc/dpkg/dpkg.cfg.d/builder /etc/hostname /etc/hosts /etc/resolv.conf
+ln -s /run/NetworkManager/resolv.conf /etc/resolv.conf
+test -x /usr/sbin/NetworkManager
+test -x /usr/bin/nix
+test -x /usr/sbin/wpa_supplicant
+echo YAIBA_CONFIGURED

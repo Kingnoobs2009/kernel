@@ -1,0 +1,13 @@
+#!/bin/sh
+# Executed only by the live user's interactive login profile on tty1.
+# If the compositor fails, leave a usable login shell instead of a respawn loop.
+set -eu
+[ "$(id -un)" = yaiba ] && [ "$(tty)" = /dev/tty1 ] || exit 1
+grep -qw boot=live /proc/cmdline || exit 1
+if grep -qw yaiba.console /proc/cmdline; then exit 0; fi
+export YAIBA_LIVE=1
+if grep -qw yaiba.software /proc/cmdline; then
+    export LIBGL_ALWAYS_SOFTWARE=1 AQ_NO_MODIFIERS=1
+fi
+if command -v xdg-user-dirs-update >/dev/null; then xdg-user-dirs-update || true; fi
+exec /usr/bin/yaiba-session

@@ -27,11 +27,10 @@ absolute/traversal source paths and unsafe names, requires `@snapshots` to be
 the direct subvolume at the top level (not a symlink redirect), and refuses to
 replace any existing destination entry, including a dangling symlink.
 
-This is still a low-level Recovery primitive, not integrated with an installer
-or Yaiba's upgrade flow. It does not run health checks or activate a rollback.
-Do not mark the snapshot-before-upgrade backlog item complete until those
-pieces and an end-to-end QEMU test exist.
-
+These commands manage low-level snapshots. The desktop installer adds a
+separate APT hook and offline restore workflow. Boot the Live Desktop or
+Live console for [yaiba-disk instructions](desktop-release.md). The installed
+workflow recognizes its own before-* identifiers only.
 
 ## Preflight check
 
