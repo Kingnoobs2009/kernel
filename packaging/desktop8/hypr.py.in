@@ -1,0 +1,56 @@
+@reuse 1 1 53
+def raise_mode(number):
+    """Raise only our own mapped window on the still-active workspace."""
+    if type(number) is not int or number not in (1, 2):
+        raise ValueError("Invalid mode")
+    title = "YAIBA Files" if number == 1 else "YAIBA Dev Center"
+    ctl("eval", f'local w = hl.get_window("title:^{title}$") '
+        f'if w and w.pid == {os.getpid()} and w.workspace and w.workspace.id == {number} '
+        f'and hl.get_active_workspace().id == {number} then '
+        'hl.dispatch(hl.dsp.focus({window=w})) '
+        'hl.dispatch(hl.dsp.window.fullscreen({window=w,mode="maximized",action="set"})) end')
+
+
+@reuse 54 66 45
+def full_hd():
+    """Opt-in, temporary 1:1 scaling on a single compatible display."""
+    outputs = [m for m in query("monitors") if isinstance(m, dict) and not m.get("disabled")]
+    if len(outputs) != 1 or outputs[0].get("transform", 0) != 0:
+        raise ValueError("Connect one unrotated display to use this preset.")
+    screen = outputs[0]
+    name = screen.get("name")
+    if not isinstance(name, str) or not re.fullmatch(r"[a-zA-Z0-9._-]{1,80}", name):
+        raise ValueError("Unsupported display name.")
+    modes = [m for m in screen.get("availableModes", []) if isinstance(m, str)
+             and re.fullmatch(r"1920x1080@(?:60(?:[.]0+)?|59[.]9[0-9]*)Hz", m)]
+    if not modes:
+        raise ValueError("This display does not advertise Full HD at 60 Hz.")
+    mode = max(modes).removesuffix("Hz").removesuffix(".00")
+    result = ctl("eval", 'hl.monitor({output="' + name + '",mode="' + mode + '",position="auto",scale=1})')
+    if result not in ("ok", "", "true"):
+        raise OSError(result[:400])
+    for delay in (.2, .4, .8, 1.6):
+        time.sleep(delay)
+        for actual in query("monitors"):
+            if actual.get("name") == name and (actual.get("width"), actual.get("height"),
+                                              actual.get("scale")) == (1920, 1080, 1):
+                return "Full HD at 100% is active."
+    raise OSError("Full HD at 100% was not confirmed. Check the VM display settings.")
+
+
+@reuse 99 137 37
+def session_alive(endpoint):
+    """A socket file can survive logout while its compositor has already gone."""
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as stream:
+            stream.settimeout(1)
+            stream.connect(str(endpoint))
+        return True
+    except OSError:
+        return False
+
+
+@reuse 136 185 6
+    if name == "custom" and data in ("yaiba-mode-1", "yaiba-mode-2"):
+        return data
+@reuse 142 193 67

@@ -1,0 +1,19 @@
+@reuse 1 1 1
+local defaultScale = os.getenv("YAIBA_VMWARE") == "1" and 1 or "auto"
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = defaultScale })
+@reuse 3 4 16
+hl.curve("yaibaOut", { type = "bezier", points = {{0.22, 0.68}, {0.28, 1}} })
+@reuse 20 21 1
+    {"windowsIn", 2.15, "popin 99%"}, {"windowsOut", 1.65, "popin 99%"},
+    {"windowsMove", 2.1, "slide"}, {"workspaces", 1.95, "fade"},
+    {"layersIn", 1.8, "fade"}, {"layersOut", 1.55, "fade"},
+@reuse 23 24 7
+        float = entry[2] == 4, center = entry[2] == 4, maximize = entry[2] ~= 4,
+        workspace = tostring(entry[2]) .. " silent",
+@reuse 31 33 7
+-- Explicit mode shortcuts use the same raise/restore path as the panel.
+for i = 1, 2 do
+    hl.bind("SUPER + " .. i, hl.dsp.event("yaiba-mode-" .. i))
+end
+for i = 3, 4 do
+@reuse 39 45 58

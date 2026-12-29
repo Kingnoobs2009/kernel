@@ -23,6 +23,8 @@ One item per session. Tick it off and update `HANDOFF.md`.
 
 ## Interfaces
 
+- [x] Deliver Desktop 8 in place on RC2 and Preview 7 with maximized modes, outline icons and clock-based Workspace lighting
+
 - [x] Package yaiba-devd and render system status widgets from the CLI
 - [x] Agent dashboard for explicitly named systemd user services
 - [x] NetworkManager VPN controls with isolated WireGuard peer test

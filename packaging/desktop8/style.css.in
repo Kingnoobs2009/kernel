@@ -1,0 +1,28 @@
+@reuse 1 1 1
+tooltip, tooltip label { color: white; }
+tooltip { background: #222735; border-radius: 7px; }
+@reuse 2 4 7
+.panel { padding: 3px 6px; border-radius: 15px; box-shadow: 0 2px 6px alpha(#101522,.14); }
+.menubar button, .menubar.mode button { min-height: 20px; padding: 3px 8px; border-radius: 10px; }
+.menubar.mode button { padding: 3px 12px; }
+.dock { padding: 3px 7px; border-radius: 16px; }
+.dock separator { margin: 6px 3px; }
+@reuse 10 16 10
+  transition: background-color 170ms ease-out, border-color 165ms ease-out, box-shadow 190ms ease-out;
+@reuse 21 27 12
+.dock button { padding: 3px 5px; border-radius: 10px; }
+.dock button image, .side button image, .menubar button image { color: @ink; }
+@reuse 34 40 3
+.side button { padding: 5px 8px; border-radius: 12px; }
+@reuse 38 44 2
+.toolbar button { padding: 4px 7px; }
+.toolbar { padding: 6px 10px; border-bottom: 1px solid alpha(@line,.54); }
+@reuse 41 48 27
+.file-tabs button { padding: 3px 8px; }
+@reuse 69 76 1
+  background: transparent;
+@reuse 75 82 3
+.summit image, .summit label { color: #ffffff; }
+@reuse 79 86 4
+.summit button.primary image, .summit button.primary label { color: #231d31; }
+@reuse 84 91 19

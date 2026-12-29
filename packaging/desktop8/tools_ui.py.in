@@ -1,0 +1,3 @@
+@reuse 1 1 271
+    put(monitor, button("Full HD at 100% for this session", lambda: job(hypr.full_hd), "desktop", "soft"))
+@reuse 272 273 23

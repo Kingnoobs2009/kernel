@@ -1,0 +1,11 @@
+@reuse 1 1 9
+# Virtual SVGA exposes a synthetic physical size. Avoid accidental 2x scaling
+# and keep the VMware compatibility path independent of software rendering.
+for device in /sys/class/drm/card[0-9]*/device/vendor; do
+    if [ -r "$device" ] && read -r vendor < "$device" && [ "$vendor" = 0x15ad ]; then
+        export YAIBA_VMWARE=1
+        export AQ_NO_ATOMIC="${AQ_NO_ATOMIC:-1}" AQ_NO_MODIFIERS="${AQ_NO_MODIFIERS:-1}"
+        break
+    fi
+done
+@reuse 10 19 10

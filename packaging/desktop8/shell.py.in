@@ -1,0 +1,89 @@
+@reuse 1 1 120
+            window.adapt(self.width)
+            if window.window.is_maximized():
+                continue
+@reuse 121 124 1
+            window.window.resize(min(width, max(320, self.width-48)), min(height, max(240, self.height-124)))
+@reuse 123 126 12
+        self.shortcuts.set_margin_top(64)
+@reuse 136 139 43
+        if zone is None:
+            Layer.auto_exclusive_zone_enable(win)
+        else:
+            Layer.set_exclusive_zone(win, zone)
+@reuse 180 186 56
+        margin = 14 if self.width >= 960 else 4
+@reuse 237 243 2
+        top.set_margin_top(4)
+        top.set_margin_bottom(2)
+        brand = put(top, box(spacing=8, css="panel menubar"))
+        launcher = put(brand, button("YAIBA OS", lambda: self.system("launcher"), "brand", "brand", compact=self.width < 900))
+@reuse 243 249 4
+        nav = box(spacing=3, css="panel menubar mode")
+@reuse 248 254 4
+                                  symbol if self.width >= 1060 or self.width < 760 else None, "strong", self.width < 760))
+@reuse 253 259 2
+        if self.width < 1200:
+@reuse 256 262 1
+        status = box(spacing=4, css="panel menubar")
+@reuse 258 264 19
+        self.surface("panel", top, Layer.Layer.TOP, [TOP, LEFT, RIGHT], None)
+@reuse 278 284 2
+        size = 32 if self.width >= 1000 and self.height >= 720 else 24
+        dock = box(spacing=2, css="panel dock")
+        dock.set_margin_top(3)
+@reuse 283 289 2
+        dock.set_margin_bottom(6)
+@reuse 286 292 1
+        common = [("Applications", "grid", lambda: self.system("launcher"))]
+@reuse 288 294 1
+            [("Task view", "windows", self.task_view),
+             ("Files", "folder", lambda: self.open(1)),
+             ("Web browser", "globe", self.browser),
+             ("Downloads", "download", self.downloads),
+             ("Gallery", "image", lambda: self.place("Gallery")),
+             ("This PC", "desktop", lambda: self.place("This PC")),
+             ("Recycle Bin", "trash", lambda: browse_uri(self, "trash:///"))],
+            [("Dev Center", "code", lambda: self.open(2)),
+             ("Project files", "folder", lambda: self.open(4)),
+             ("Terminal", "terminal", self.terminal),
+             ("System status", "monitor", lambda target=self.target: self.settings(target))]
+@reuse 300 306 1
+            group = put(dock, box(spacing=2))
+            # Map one set only. Mapping both briefly forces a wide layer on small VMs.
+            group.set_no_show_all(True)
+@reuse 302 310 1
+            for name, symbol, action in common + items:
+                item = put(group, button(name, action, symbol, "dock-app", compact=True, artwork=size))
+                item.show_all()
+            group.set_visible(len(self.docks) == (1 if self.current == 1 else 2))
+@reuse 305 315 1
+        put(dock, button("Quick Settings", lambda target=self.target: self.settings(target), "settings", "dock-app", compact=True, artwork=size))
+        self.surface("dock", dock, Layer.Layer.TOP, [BOTTOM], None)
+@reuse 308 318 70
+        # Reuse the panel clock instead of running an independent wallpaper timer.
+        if self.current == 2 and 2 in self.windows:
+            view = self.windows[2].center.summit
+            if view is not None:
+                view.sync()
+@reuse 378 388 19
+        if event in ("yaiba-mode-1", "yaiba-mode-2"):
+            GLib.idle_add(self.open, int(event[-1]))
+        elif event == "quick":
+@reuse 398 410 101
+            window = self.windows[number]
+@reuse 500 512 1
+                window.browse(place)
+            mapped = window.window.get_mapped()
+            window.show()
+            if mapped and number in (1, 2):
+                # A Wayland present request alone cannot raise a background window.
+                def raised(result):
+                    if isinstance(result, Exception):
+                        print("YAIBA focus:", result, file=sys.stderr)
+                background(lambda: hypr.raise_mode(number), raised)
+@reuse 502 522 5
+    # An RC2 supervisor retry after logout must not join another session's display.
+    if not hypr.session_alive(hypr.event_path()):
+        sys.exit(0)
+@reuse 507 530 5

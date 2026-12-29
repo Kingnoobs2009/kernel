@@ -1,0 +1,117 @@
+@reuse 1 1 2
+import math
+import daylight
+@reuse 3 3 31
+    css = (ROOT / "style.css").read_text()
+@reuse 35 35 51
+def outline(source, width, height, color=None):
+    """Render a single ink layer and reuse it until density or theme changes."""
+@reuse 93 146 16
+        pix = svg(source.replace("COLOR", stroke), width * scale, height * scale)
+@reuse 110 163 11
+def symbol_svg(name, size):
+    width = "1.65" if size <= 24 else "1.55"
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+            f'stroke="COLOR" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round">'
+            + ICONS.get(name, ICONS["file"]) + '</svg>')
+@reuse 124 177 2
+def icon(name, size=20, color=None):
+    return outline(symbol_svg(name, size), size, size, color)
+@reuse 141 194 11
+        size = artwork or (20 if symbol == "brand" else 18)
+        put(row, icon(symbol, size, color))
+@reuse 156 211 6
+LANGUAGES = {"python": "Py", "typescript": "TS", "javascript": "JS",
+             "rust": "R", "go": "Go", "c++": "C++"}
+@reuse 170 225 13
+        return icon("code", 28)
+@reuse 189 244 11
+    mark = LANGUAGES.get(name.casefold(), "")
+@reuse 205 260 4
+    if symbol in ICONS and symbol != "folder":
+        glyph = f'<g transform="translate(30 28) scale(1.1)" stroke-width="2">{ICONS[symbol]}</g>'
+    elif mark:
+        glyph = (f'<text x="43" y="50" font-family="Noto Sans" font-size="21" stroke="none" '
+                 f'text-anchor="middle" fill="COLOR">{mark}</text>')
+@reuse 213 268 1
+      <g fill="none" stroke="COLOR" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M5 19V14Q5 5 14 5H31Q36 5 41 13H72Q81 13 81 22V56Q81 65 72 65H14Q5 65 5 56Z"/>
+      <path d="M5 20H34Q39 20 41 13"/>{glyph}</g></svg>'''
+@reuse 219 274 5
+    put(col, outline(source, 56, 46))
+@reuse 225 280 3
+
+
+@lru_cache(maxsize=3)
+def summit_surface(name, density):
+    # Use the same scalable artwork at both densities. No parsing in a fade loop.
+    pixels = render_svg(daylight.scene(name), 600 * density, 240 * density)
+    return Gdk.cairo_surface_create_from_pixbuf(pixels, density, None)
+
+
+class Summit:
+    """Paint the original scene behind Workspace controls, fading only at phase changes."""
+    def __init__(self, widget):
+        self.widget = widget
+        self.current = daylight.phase()
+        self.previous = None
+        self.tick = None
+        self.opacity = 1.0
+        widget.connect("draw", self.draw)
+        widget.connect("map", lambda *_: self.sync(False))
+        widget.connect("unmap", self.stop)
+
+    def stop(self, *_):
+        if self.tick is not None:
+            self.widget.remove_tick_callback(self.tick)
+        self.tick = self.previous = None
+        self.opacity = 1.0
+
+    def sync(self, animate=True):
+        name = daylight.phase()
+        if self.current == name:
+            return
+        self.stop()
+        old, self.current = self.current, name
+        if animate and self.widget.get_mapped() and self.widget.get_settings().get_property("gtk-enable-animations"):
+            self.previous = old
+            self.opacity = 0.0
+            self.started = GLib.get_monotonic_time()
+            self.tick = self.widget.add_tick_callback(self.frame)
+        self.widget.queue_draw()
+
+    def frame(self, widget, clock):
+        t = min(1., max(0., (clock.get_frame_time() - self.started) / 1000000))
+        if not widget.get_settings().get_property("gtk-enable-animations"):
+            t = 1.
+        self.opacity = t*t*(3 - 2*t)
+        widget.queue_draw()
+        if t >= 1:
+            self.previous = self.tick = None
+            return False
+        return True
+
+    def draw(self, widget, cr):
+        w, h = widget.get_allocated_width(), widget.get_allocated_height()
+        if min(w, h) <= 0:
+            return False
+        radius = min(19, w/2, h/2)
+        cr.save()
+        cr.new_path()
+        for i, (x, y) in enumerate(((w-radius, radius), (w-radius, h-radius),
+                                    (radius, h-radius), (radius, radius))):
+            cr.arc(x, y, radius, (i-1)*math.pi/2, i*math.pi/2)
+        cr.close_path()
+        cr.clip()
+        cr.set_source_rgb(27/255, 32/255, 61/255)
+        cr.paint()
+        cr.translate(w - h * 2.5, 0)
+        cr.scale(h / 240, h / 240)
+        density = max(1, min(2, widget.get_scale_factor()))
+        if self.previous:
+            cr.set_source_surface(summit_surface(self.previous, density), 0, 0)
+            cr.paint()
+        cr.set_source_surface(summit_surface(self.current, density), 0, 0)
+        cr.paint_with_alpha(self.opacity)
+        cr.restore()
+        return False

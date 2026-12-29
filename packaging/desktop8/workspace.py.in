@@ -1,0 +1,54 @@
+@reuse 1 1 4
+from time import monotonic
+@reuse 5 6 28
+        self.initialized = False
+        self.last_load = 0
+@reuse 33 36 3
+        # Only used after Restore or for the auxiliary project browser.
+        self.window.set_default_size(min(1120, max(320, int(w * .78))), min(780, max(240, h - 168)))
+@reuse 40 41 14
+            put(bar, button("Open project", lambda: self.center.choose(), "folder", "soft", w < 850))
+@reuse 55 56 8
+        put(bar, button("Minimize", self.window.hide, "minimize", compact=True))
+        put(bar, button("Maximize or restore", self.maximize, "maximize", compact=True))
+@reuse 66 66 16
+        self.rail = rail
+        self.adapt(w)
+@reuse 83 84 4
+        self.scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+@reuse 88 89 2
+            self.deck = Gtk.Stack(homogeneous=False, transition_duration=185,
+@reuse 91 92 15
+
+    def adapt(self, width):
+        self.rail.set_size_request(160 if width < 1000 else 192, -1)
+        if not self.dev:
+            self.search.set_width_chars(10 if width < 900 else 20)
+@reuse 106 112 63
+        if event.button == 1 and event.type == Gdk.EventType.DOUBLE_BUTTON_PRESS:
+            self.maximize()
+            return True
+        if event.button == 1 and not self.window.is_maximized():
+@reuse 170 179 31
+        # The compositor rule also applies on remap after hiding.
+        if not self.initialized:
+            self.window.show_all()
+        if not self.work and not self.initialized and not self.window.is_maximized():
+            self.window.maximize()
+@reuse 202 215 1
+        if self.dev:
+            if self.center.path != self.desktop.project:
+                self.refresh()
+        elif (not self.initialized and not self.generation) or isinstance(self.data, Exception):
+            self.refresh()
+        elif (not self.pending and not self.find.active() and self.data is not None
+              and monotonic() - self.last_load >= 2):
+            # Keep the existing widgets and scroll position while checking for changes.
+            self.load()
+        self.initialized = True
+@reuse 204 226 54
+            self.last_load = monotonic()
+            if self.data is None or self.data != data:
+                self.data = data
+                self.populate()
+@reuse 260 284 64

@@ -3,6 +3,18 @@
 Read AGENTS.md first. Keep generated files under build/ and dist/.
 Use docs/backlog.md for open work. Keep this handoff under 100 lines.
 
+## Desktop 8 update
+
+- scripts/update-desktop reconstructs yaiba-shell hyprland8 from stock
+  hyprland6 (RC2) or hyprland7 files. See docs/desktop-update.md. Preserve
+  the historical ISO build pins and keep the sibling GUI checkout private.
+- Compared both staged package trees to the reference, ran the kernel
+  Python tests and upgraded Preview 7 in QEMU Live. Restarted the session,
+  checked Hyprland config, Home, Workspace and the clock-driven illustration.
+- Next test the upgrade on an installed disposable Btrfs VM, verify its APT
+  snapshot and reboot, then exercise VMware SVGA and yaiba-hd. Live changes
+  only last until reboot. Never regenerate the manifest from a modified guest.
+
 ## Current milestone
 
 - Desktop 0.2.0-rc2 for amd64. Debian 13, Hyprland 0.55.2, separate

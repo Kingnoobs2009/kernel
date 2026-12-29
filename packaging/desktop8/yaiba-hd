@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+cd /usr/share/yaiba-shell
+/usr/bin/python3 -c 'import hypr
+try:
+    print(hypr.full_hd())
+except hypr.ERRORS as exc:
+    raise SystemExit(str(exc))'

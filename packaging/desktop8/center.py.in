@@ -1,0 +1,19 @@
+@reuse 1 1 9
+from view import Summit, Gdk, Gtk, box, button, icon, label, put, separator, style
+@reuse 11 11 13
+    pages = [("Overview", "home"), ("Projects", "projects"), ("Environment", "layers"),
+             ("Tasks", "tasks"), ("Services", "monitor"), ("Containers", "box"),
+@reuse 26 26 16
+        self.summit = None
+@reuse 42 42 2
+            self.links[page] = put(workspace.side, button(page, lambda p=page: self.goto(p), symbol, artwork=20))
+@reuse 45 45 1
+        put(workspace.side, button("Project files", lambda: self.desktop.open(4), "folder", artwork=20))
+        put(workspace.side, button("Terminal", self.desktop.terminal, "terminal", artwork=20))
+@reuse 48 48 205
+        self.summit = None
+@reuse 253 253 60
+        self.summit = Summit(hero)
+@reuse 313 313 16
+        put(put(hero, box()), button("Isolated terminal  ·  Read only, offline", isolated, "terminal", "soft"))
+@reuse 330 330 331

@@ -1,0 +1,110 @@
+#!/usr/bin/python3 -I
+"""Build a verified YAIBA desktop update from the running system's installed files."""
+import argparse
+import hashlib
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+DATA = Path(__file__).resolve().parents[1] / "packaging" / "desktop8"
+PREFIX = "0.5.0-1+workspace2.hyprland"
+VERSIONS = (PREFIX + "6", PREFIX + "7")
+TARGET = PREFIX + "8"
+
+
+def verify(path, data, expected):
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise ValueError(f"{path} differs from the expected desktop. Stopping before installation.")
+
+
+def assemble(template, source, index):
+    """Reuse unchanged ranges, with one-based offsets for each supported release."""
+    lines = source.splitlines(keepends=True)
+    output = []
+    for line in template.splitlines(keepends=True):
+        if line.startswith(b"@reuse "):
+            start6, start7, count = map(int, line.split()[1:])
+            first = (start6, start7)[index] - 1
+            if first < 0 or count <= 0 or first + count > len(lines):
+                raise ValueError("Invalid source range")
+            output.extend(lines[first:first + count])
+        else:
+            output.append(line)
+    return b"".join(output)
+
+
+def stage(root, version, destination):
+    if version not in VERSIONS:
+        raise ValueError(f"Unsupported yaiba-shell {version}. Expected RC2 or Preview 7.")
+    index = VERSIONS.index(version)
+    for record in (DATA / "files").read_text().splitlines():
+        mode, name, *hashes = record.split()
+        if not name.startswith("usr/") or ".." in Path(name).parts:
+            raise ValueError("Invalid package path")
+        src, dst = root / name, destination / name
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if mode == "link":
+            if not src.is_symlink() or str(src.readlink()) != hashes[0]:
+                raise ValueError(f"Unexpected symlink at {src}")
+            dst.symlink_to(hashes[0])
+            continue
+        if len(hashes) not in (1, 3) or mode not in ("0644", "0755"):
+            raise ValueError(f"Invalid record for {name}")
+        before = hashes[index] if len(hashes) == 3 else hashes[0]
+        if before == "-":
+            if src.is_symlink() or src.exists():
+                raise ValueError(f"File already exists at {src}")
+            data = (DATA / src.name).read_bytes()
+        else:
+            if src.is_symlink() or not src.is_file():
+                raise ValueError(f"Missing regular file at {src}")
+            data = src.read_bytes()
+            verify(src, data, before)
+            if before != hashes[-1]:
+                data = assemble((DATA / (src.name + ".in")).read_bytes(), data, index)
+        verify(dst, data, hashes[-1])
+        dst.write_bytes(data)
+        dst.chmod(int(mode, 8))
+    control = destination / "DEBIAN"
+    control.mkdir()
+    shutil.copyfile(DATA / "control", control / "control")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="verify and build without installing")
+    parser.add_argument("--output", type=Path, help="write the package to this new file instead of installing")
+    args = parser.parse_args()
+    version = subprocess.check_output(
+        ["dpkg-query", "-W", "-f=${Version}", "yaiba-shell"], text=True).strip()
+    if version == TARGET:
+        print("Desktop 8 is already installed.")
+        return
+    with tempfile.TemporaryDirectory(prefix="yaiba-update-") as work:
+        staging = Path(work) / "stage"
+        stage(Path("/"), version, staging)
+        package = Path(work) / "yaiba-shell.deb"
+        subprocess.run(["dpkg-deb", "--root-owner-group", "--build", staging, package], check=True)
+        if args.output:
+            with args.output.open("xb") as dst:
+                dst.write(package.read_bytes())
+            return
+        if args.check:
+            print("All desktop files verified. No system changes.")
+            return
+        if Path("/usr/share/yaiba-live/ephemeral").is_file() and "boot=live" in Path("/proc/cmdline").read_text().split():
+            command = ["dpkg", "--install", str(package)]
+        else:
+            # Preserve the installed system's APT snapshot hooks. Never remove other packages.
+            command = ["apt-get", "--no-download", "--no-remove", "--no-install-recommends", "install", str(package)]
+        subprocess.run(["sudo", *command], check=True)
+    print("Save work, log out with Super+Shift+E and run yaiba-session in the console.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        sys.exit(f"Desktop update failed. {exc}")

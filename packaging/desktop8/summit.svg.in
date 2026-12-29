@@ -1,0 +1,11 @@
+@reuse 1 1 10
+<g id="stars">
+@reuse 11 11 72
+</g>
+@reuse 83 83 1
+<g id="clouds">
+@reuse 84 84 17
+</g>
+@reuse 101 101 313
+<path id="birds" d="M299 29q4-1 8 3 2-5 8-6M331 47q4-1 7 2 2-5 6-4M354 67q3-1 5 2 2-4 5-4" stroke="#291d3a" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+<rect width="600" height="240" fill="url(#fade)"/></svg>
