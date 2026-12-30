@@ -1,0 +1,79 @@
+@reuse 1 8
+from view import Gdk, Gtk, box, button, file_icon, folder, folder_grid, icon, label, put, separator
+@reuse 10 41
+        self.captions = []
+@reuse 51 1
+            put(bar, icon("brand", 24))
+@reuse 53 1
+            for caption, action, symbol, minimum in (
+                    ("Commands · Ctrl K", lambda: self.center.palette(), "search", 1050),
+                    ("Open project", lambda: self.center.choose(), "folder", 850),
+                    ("Refresh", self.refresh, "refresh", 730)):
+                item = put(bar, button(caption, action, symbol, "soft"))
+                text = item.get_child().get_children()[-1]
+                text.set_no_show_all(True)
+                self.captions.append((text, minimum))
+@reuse 57 5
+            if not work:
+                put(bar, button("New tab · Ctrl T", self.new_tab, "newtab", "soft", True))
+@reuse 62 15
+@reuse 78 1
+            self.tabbar = tabbar
+            tabbar.show_all()
+            tabbar.set_no_show_all(True)
+            tabbar.hide()
+@reuse 79 4
+@reuse 84 1
+        self.last_layout = None
+        self.adapt(w, h)
+        self.layout_pending = False
+        self.window.connect("size-allocate", self.queue_layout)
+@reuse 85 23
+    def queue_layout(self, window, rect):
+        # Changing child requests during allocation can leave the old sidebar
+        # height in the viewport. Apply only the most recent allocation at idle.
+        if self.layout_pending:
+            return
+        self.layout_pending = True
+        def apply():
+            self.layout_pending = False
+            self.adapt(window.get_allocated_width(), window.get_allocated_height())
+            return False
+        GLib.idle_add(apply)
+
+    def adapt(self, width, height):
+        # Use the actual window allocation on restore and when moving across monitors.
+        compact = height < 780
+        state = (144 if width < 800 else 160 if width < 1000 else 192,
+                 compact, 10 if width < 900 else 20,
+                 tuple(width >= limit for _, limit in self.captions))
+        if state == self.last_layout:
+            return
+        self.last_layout = state
+        self.rail.set_size_request(state[0], -1)
+        self.side.set_spacing(2 if compact else 5)
+        ctx = self.side.get_style_context()
+        (ctx.add_class if compact else ctx.remove_class)("compact")
+        for (text, _), visible in zip(self.captions, state[3]):
+            text.set_visible(visible)
+@reuse 110 1
+            self.search.set_width_chars(state[2])
+@reuse 112 30
+        self.tabbar.set_visible(len(self.tab_views) > 1)
+        if len(self.tab_views) < 2:
+            return
+@reuse 142 71
+        if not self.work and not self.window.is_maximized():
+@reuse 214 7
+        elif self.find.active() and self.find.current is None and not self.find.timer:
+            # Hiding a window cancels its scan. Resume instead of leaving a stale spinner.
+            self.find.start()
+@reuse 221 10
+        # Clearing the entry fires "changed" synchronously. Discard the old
+        # directory listing before a virtual view can interpret it as drive data.
+        self.data = None
+@reuse 231 85
+            grid = put(self.content, folder_grid())
+            for name in dirs:
+                grid.add(folder(name, lambda p=path / name: self.browse(p)))
+@reuse 319 29

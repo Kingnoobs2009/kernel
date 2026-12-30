@@ -1,0 +1,2 @@
+    put(content, button("Software Update", lambda: subprocess.Popen(["/usr/bin/yaiba-update"]),
+                        "download", "soft"))

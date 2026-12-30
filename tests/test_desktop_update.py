@@ -1,4 +1,4 @@
-"""Standalone checks for the RC2 and Preview 7 desktop update."""
+"""Standalone checks for the RC2, Preview 7 and Desktop 8 desktop update."""
 import hashlib
 from pathlib import Path
 import runpy
@@ -57,10 +57,63 @@ class DesktopUpdate(unittest.TestCase):
                 update["verify"](path, (data / name).read_bytes(), hashes[-1])
             else:
                 self.assertIn("@reuse ", (data / (name + ".in")).read_text())
-        self.assertIn("Version: " + update["TARGET"], (data / "control").read_text())
+        self.assertIn("Version: " + update["VERSIONS"][-1], (data / "control").read_text())
 
     def test_current_version_no_install(self):
         with patch.object(update["subprocess"], "check_output", return_value=update["TARGET"]), \
                 patch.object(update["subprocess"], "run") as run, patch("sys.argv", ["update-desktop"]):
             update["main"]()
             run.assert_not_called()
+
+    def test_desktop9_manifest(self):
+        fixes = update["FIXES"]
+        inputs = {line.split()[1] for line in (update["DATA"] / "files").read_text().splitlines()}
+        recipes = set()
+        for line in (fixes / "files").read_text().splitlines():
+            path, digest = line.split()
+            self.assertIn(path, inputs)
+            self.assertRegex(digest, r"^[a-f0-9]{64}$")
+            recipe = fixes / (Path(path).name + ".in")
+            self.assertNotIn(recipe, recipes)
+            recipes.add(recipe)
+            self.assertIn("@reuse ", recipe.read_text())
+        self.assertEqual(recipes, set(fixes.glob("*.in")))
+
+    def test_chain_and_modified_inputs(self):
+        stage = update["stage"]
+        digest = lambda b: hashlib.sha256(b).hexdigest()
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            data, fixes, source = root / "8", root / "9", root / "input"
+            for d in (data, fixes, source / "usr"):
+                d.mkdir(parents=True)
+            a, b, c = b"A\n", b"B\nA\n", b"A\nC\n"
+            (data / "files").write_text(f"0644 usr/test {digest(a)} {digest(b)} {digest(c)}\n")
+            (data / "test.in").write_bytes(b"@reuse 1 2 1\nC\n")
+            (data / "control").write_text(f"Version: {update['VERSIONS'][-1]}\n")
+            (fixes / "files").write_text("usr/test " + digest(b"C\nD\n") + "\n")
+            template = fixes / "test.in"
+            template.write_bytes(b"@reuse 2 1\nD\n")
+            src = source / "usr/test"
+            with patch.dict(stage.__globals__, DATA=data, FIXES=fixes):
+                for version, initial in zip(update["VERSIONS"], (a, b, c), strict=True):
+                    src.write_bytes(initial)
+                    dest = root / version
+                    stage(source, version, dest)
+                    self.assertEqual((dest / "usr/test").read_bytes(), b"C\nD\n")
+                    self.assertEqual(src.read_bytes(), initial)
+                    self.assertEqual((dest / "DEBIAN/control").read_text(), f"Version: {update['NINE']}\n")
+                template.write_bytes(b"@reuse 2 1\nwrong\n")
+                with self.assertRaises(ValueError):
+                    stage(source, version, root / "wrong")
+                src.write_bytes(b"local change")
+                with self.assertRaises(ValueError):
+                    stage(source, version, root / "modified")
+
+    def test_check_and_output_are_exclusive(self):
+        import contextlib
+        import io
+        with patch("sys.argv", ["update-desktop", "--check", "--output", "ignored.deb"]), \
+                contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exc:
+            update["main"]()
+        self.assertEqual(exc.exception.code, 2)

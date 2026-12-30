@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Software Update
+Name[fa]=به‌روزرسانی نرم‌افزار
+Comment=Check for YAIBA desktop updates or restore the previous version
+Type=Application
+Exec=yaiba-update
+Icon=yaiba-shell
+Categories=Settings;System;

@@ -1,0 +1,51 @@
+@reuse 1 51
+        self.watch_preferences()
+@reuse 52 69
+@reuse 122 264
+    def watch_preferences(self):
+        # A settings change is an atomic rename. Watch its parent, including
+        # the destination of a rename, instead of reading JSON on every tick.
+        self.pref_timer = 0
+        self.pref_epoch = 0
+        try:
+            path = services.preferences_path()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            folder = Gio.File.new_for_path(str(path.parent))
+            self.pref_monitor = folder.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
+            def changed(_, file, other, event):
+                if any(f and f.get_basename() == path.name for f in (file, other)):
+                    self.pref_epoch += 1
+                    if self.pref_timer:
+                        GLib.source_remove(self.pref_timer)
+                    self.pref_timer = GLib.timeout_add(100, self.read_preferences)
+            self.pref_monitor.connect("changed", changed)
+        except (GLib.Error, OSError):
+            GLib.timeout_add_seconds(5, self.poll_preferences)
+        self.read_preferences()
+
+    def poll_preferences(self):
+        self.read_preferences()
+        return True
+
+    def read_preferences(self):
+        self.pref_timer = 0
+        epoch, prefs = self.pref_epoch, self.prefs
+        def ready(result):
+            if epoch == self.pref_epoch and prefs is self.prefs and not isinstance(result, Exception):
+                self.apply_preferences(result)
+        background(services.preferences, ready)
+        return False
+
+@reuse 386 3
+        if self.current == 2 and 2 in self.windows and self.windows[2].window.get_mapped():
+@reuse 390 4
+            if output["clock"].get_text() != now:
+                output["clock"].set_text(now)
+@reuse 402 40
+        if number == 2 and 2 in self.windows:
+            summit = self.windows[2].center.summit
+            if summit is not None:
+                summit.sync(False)
+@reuse 442 26
+            files.data = None
+@reuse 468 72

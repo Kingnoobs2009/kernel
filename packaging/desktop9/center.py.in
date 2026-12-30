@@ -1,0 +1,15 @@
+@reuse 1 338
+        from gi.repository import GLib
+        # Stack cards below the hero when the content pane cannot hold both.
+        def fit_columns(widget, allocation):
+            def apply():
+                if widget.get_parent() is not None:
+                    narrow = widget.get_allocated_width() < 630
+                    widget.set_orientation(Gtk.Orientation.VERTICAL if narrow else Gtk.Orientation.HORIZONTAL)
+                    widget.set_homogeneous(not narrow)
+                return False
+            if (allocation.width < 630) != (widget.get_orientation() == Gtk.Orientation.VERTICAL):
+                GLib.idle_add(apply)
+@reuse 339 1
+        cols.connect("size-allocate", fit_columns)
+@reuse 340 324

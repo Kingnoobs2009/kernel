@@ -1,0 +1,2 @@
+        put(root, button("Software Update", lambda: self.launch("/usr/bin/yaiba-update"),
+                         "download", "soft"))

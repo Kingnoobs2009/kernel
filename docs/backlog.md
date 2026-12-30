@@ -23,6 +23,10 @@ One item per session. Tick it off and update `HANDOFF.md`.
 
 ## Interfaces
 
+- [x] Add Software Update in Settings and Setup, on-demand GitHub deltas and local desktop package rollback
+
+- [x] Fix Desktop 8 layout on resized windows, resume interrupted searches and remove idle preference polling on monitored systems
+
 - [x] Deliver Desktop 8 in place on RC2 and Preview 7 with maximized modes, outline icons and clock-based Workspace lighting
 
 - [x] Package yaiba-devd and render system status widgets from the CLI

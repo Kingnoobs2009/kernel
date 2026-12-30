@@ -13,13 +13,13 @@ Build products stay in ignored directories. The desktop source lives in
 Yaiba-os/GUI and is supplied as a separate checkout. The older Sway example
 under desktop/ is not used to produce this image.
 
-## Desktop 8 update
+## Software Update
 
-From the checkout on YAIBA RC2 or Desktop Preview 7, run
-`./scripts/update-desktop` as your regular user. Save your work, log out
-and run `yaiba-session` at the console. No disk installation is needed.
-Live sessions lose this change at reboot. See the [update guide](docs/desktop-update.md)
-for compatibility, verification and the optional Full HD preset.
+On YAIBA RC2 and Desktops 7–9, run `./scripts/update-desktop --gui` once
+from a trusted checkout. This installs Desktop 10, including the Desktop 9
+layout fixes. Open **Settings → Software Update** or **Control Center →
+Setup → Software Update** for later updates and rollback. Changes to a
+Live session disappear at reboot. See the [update guide](docs/desktop-update.md).
 
 ## Layout
 

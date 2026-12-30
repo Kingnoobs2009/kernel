@@ -1,0 +1,19 @@
+@reuse 1 3
+from view import Gtk, box, button, file_icon, folder, folder_grid, label, put, separator
+@reuse 5 97
+            put(row, button("New folder", lambda: self.name_dialog(), "newfolder", "soft", True))
+@reuse 103 46
+            entries = []
+            seen = set()
+            for item in self.places + [(p.name, p, "pin") for p in self.saved["pinned"]]:
+                if item[1] not in seen:
+                    entries.append(item)
+                    seen.add(item[1])
+@reuse 150 1
+                entries += [(n, base / n, "folder") for n in dirs if base / n not in seen]
+@reuse 153 4
+            grid = put(c, folder_grid() if self.tiles else box(True, 4))
+            for name, path, symbol in entries:
+@reuse 160 4
+                grid.add(item)
+@reuse 165 135

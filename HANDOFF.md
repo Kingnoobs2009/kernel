@@ -3,17 +3,20 @@
 Read AGENTS.md first. Keep generated files under build/ and dist/.
 Use docs/backlog.md for open work. Keep this handoff under 100 lines.
 
-## Desktop 8 update
+## Desktop 10 Software Update
 
-- scripts/update-desktop reconstructs yaiba-shell hyprland8 from stock
-  hyprland6 (RC2) or hyprland7 files. See docs/desktop-update.md. Preserve
-  the historical ISO build pins and keep the sibling GUI checkout private.
-- Compared both staged package trees to the reference, ran the kernel
-  Python tests and upgraded Preview 7 in QEMU Live. Restarted the session,
-  checked Hyprland config, Home, Workspace and the clock-driven illustration.
-- Next test the upgrade on an installed disposable Btrfs VM, verify its APT
-  snapshot and reboot, then exercise VMware SVGA and yaiba-hd. Live changes
-  only last until reboot. Never regenerate the manifest from a modified guest.
+- scripts/update-desktop --gui bootstraps unmodified hyprland6–9 directly.
+  Includes Desktop 9 responsive Files, search resume and appearance fixes.
+  Keep desktop8 and desktop9 recipes intact. See docs/desktop-update.md.
+- Settings and Control Center Setup launch yaiba-update. Channel starts at
+  10 with no newer delta. Future same-layout updates use the delta builder.
+  HTTPS and branch trust only. No independent release signature.
+- Verified package reconstruction and rollback inputs for 6 through 9,
+  temporary dpkg roots with fixture dependencies and unprivileged ownership,
+  offscreen GTK and simulated future deltas. The installer targets the
+  running system. Live changes and the backup disappear at reboot.
+- Next test real VMware, sudo in foot, outbound HTTPS, installed Btrfs
+  snapshots and reboot persistence on a disposable disk. Keep GUI private.
 
 ## Current milestone
 

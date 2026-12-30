@@ -1,0 +1,24 @@
+@reuse 1 171
+def folder_grid():
+    # Let GTK reflow existing buttons, preserving focus, without rereading the directory.
+    grid = Gtk.FlowBox(homogeneous=True, row_spacing=4, column_spacing=6,
+                       min_children_per_line=1, max_children_per_line=8,
+                       selection_mode=Gtk.SelectionMode.NONE)
+    return style(grid, "folders")
+
+
+@reuse 172 16
+    item.set_size_request(148, -1)
+@reuse 188 73
+        cr.save()
+@reuse 261 9
+        if w < 3.8 * h:
+            # Reduce glare behind labels where the sky reaches the text.
+            import cairo
+            shade = cairo.LinearGradient(0, 0, w * .74, 0)
+            shade.add_color_stop_rgba(0, .10, .12, .23, .82)
+            shade.add_color_stop_rgba(1, .10, .12, .23, 0)
+            cr.set_source(shade)
+            cr.paint()
+        cr.restore()
+@reuse 270 1

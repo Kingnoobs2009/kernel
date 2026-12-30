@@ -3,15 +3,21 @@
 import argparse
 import hashlib
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
+import shutil
+import os
 
 DATA = Path(__file__).resolve().parents[1] / "packaging" / "desktop8"
 PREFIX = "0.5.0-1+workspace2.hyprland"
-VERSIONS = (PREFIX + "6", PREFIX + "7")
-TARGET = PREFIX + "8"
+FIXES = DATA.with_name("desktop9")
+VERSIONS = (PREFIX + "6", PREFIX + "7", PREFIX + "8")
+NINE = PREFIX + "9"
+TARGET = PREFIX + "10"
+SOURCE = DATA.with_name("desktop10")
+sys.path.insert(0, str(SOURCE))
+import updater
 
 
 def verify(path, data, expected):
@@ -19,14 +25,19 @@ def verify(path, data, expected):
         raise ValueError(f"{path} differs from the expected desktop. Stopping before installation.")
 
 
-def assemble(template, source, index):
+def assemble(template, source, index=None):
     """Reuse unchanged ranges, with one-based offsets for each supported release."""
     lines = source.splitlines(keepends=True)
     output = []
     for line in template.splitlines(keepends=True):
         if line.startswith(b"@reuse "):
-            start6, start7, count = map(int, line.split()[1:])
-            first = (start6, start7)[index] - 1
+            values = list(map(int, line.split()[1:]))
+            if index is None:
+                start, count = values
+            else:
+                start6, start7, count = values
+                start = (start6, start7)[index]
+            first = start - 1
             if first < 0 or count <= 0 or first + count > len(lines):
                 raise ValueError("Invalid source range")
             output.extend(lines[first:first + count])
@@ -37,8 +48,16 @@ def assemble(template, source, index):
 
 def stage(root, version, destination):
     if version not in VERSIONS:
-        raise ValueError(f"Unsupported yaiba-shell {version}. Expected RC2 or Preview 7.")
+        raise ValueError(f"Unsupported yaiba-shell {version}. Expected RC2, Preview 7 or Desktop 8.")
     index = VERSIONS.index(version)
+    changes = {}
+    for record in (FIXES / "files").read_text().splitlines():
+        name, digest = record.split()
+        if name in changes:
+            raise ValueError(f"Duplicate update for {name}")
+        changes[name] = digest
+    if not changes:
+        raise ValueError("Empty desktop update")
     for record in (DATA / "files").read_text().splitlines():
         mode, name, *hashes = record.split()
         if not name.startswith("usr/") or ".." in Path(name).parts:
@@ -65,46 +84,115 @@ def stage(root, version, destination):
             if before != hashes[-1]:
                 data = assemble((DATA / (src.name + ".in")).read_bytes(), data, index)
         verify(dst, data, hashes[-1])
+        # Apply the small Desktop 9 delta only after verifying the Desktop 8
+        # bytes. RC2 and Preview 7 need no intermediate install or reboot.
+        if name in changes:
+            data = assemble((FIXES / (src.name + ".in")).read_bytes(), data)
+            verify(dst, data, changes.pop(name))
         dst.write_bytes(data)
         dst.chmod(int(mode, 8))
+    if changes:
+        raise ValueError("Update targets an unknown file")
     control = destination / "DEBIAN"
     control.mkdir()
-    shutil.copyfile(DATA / "control", control / "control")
+    metadata = (DATA / "control").read_text()
+    old = "Version: " + VERSIONS[-1] + "\n"
+    if metadata.count(old) != 1:
+        raise ValueError("Unexpected base package metadata")
+    (control / "control").write_text(metadata.replace(old, "Version: " + NINE + "\n"))
+
+
+def bootstrap(root, number, old, new):
+    updater.require(number in (6, 7, 8, 9), "Requires stock YAIBA RC2 or Desktop 7, 8 or 9.")
+    fixes = dict(line.split() for line in (FIXES / "files").read_text().splitlines())
+    base = {}
+    for line in (DATA / "files").read_text().splitlines():
+        mode, name, *hashes = line.split()
+        if mode == "link":
+            base[name] = [mode, hashes[0]]
+            continue
+        digest = hashes[0] if len(hashes) == 1 else hashes[min(number, 8) - 6]
+        if number == 9:
+            digest = fixes.get(name, digest)
+        if digest != "-":
+            base[name] = [int(mode, 8), digest]
+    control = (DATA / "control").read_text().replace(VERSIONS[-1], "@VERSION@")
+    updater.copy_checked(root, old, base)
+    updater.metadata(old, number, control)
+    if number == 9:
+        shutil.copytree(old / "usr", new / "usr", symlinks=True)
+    else:
+        stage(old, PREFIX + str(number), new)
+    shell = new / "usr/share/yaiba-shell"
+    for name, anchor in (("system_ui.py", '    appearance = put(content, box(True, 10, "tile"))'),
+                         ("hub_ui.py", '        put(root, label("Welcome to YAIBA", "title"))')):
+        file = shell / name
+        text = file.read_text()
+        updater.require(text.count(anchor) == 1, "Unsupported Settings source.")
+        snippet = (SOURCE / (name + ".add")).read_text()
+        if name == "system_ui.py":
+            text = text.replace(anchor, snippet + anchor)
+        else:
+            text = text.replace(anchor + "\n", anchor + "\n" + snippet)
+        file.write_text(text)
+    rules = shell / "hyprland.lua"
+    marker = "|tools|hub)$"
+    session_rules = rules.read_text()
+    updater.require(session_rules.count(marker) == 1, "Unsupported session rules.")
+    rules.write_text(session_rules.replace(marker, "|tools|hub|updates)$").replace(
+        "|Task view)$", "|Task view|Software Update)$"))
+    for name, folder, mode in (("updater.py", shell, 0o644), ("updates_ui.py", shell, 0o644),
+                               ("yaiba-update", new / "usr/bin", 0o755),
+                               ("yaiba-update.desktop", new / "usr/share/applications", 0o644)):
+        dest = folder / name
+        src = root / dest.relative_to(new)
+        updater.require(not src.exists() and not src.is_symlink(), f"File already exists at {src}")
+        shutil.copyfile(SOURCE / name, dest)
+        dest.chmod(mode)
+    updater.metadata(new, 10, control)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="verify and build without installing")
-    parser.add_argument("--output", type=Path, help="write the package to this new file instead of installing")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="build without installing")
+    mode.add_argument("--output", type=Path, help="write the package to a new file without installing")
+    mode.add_argument("--gui", action="store_true", help="open Software Update")
+    mode.add_argument("--apply", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
-    version = subprocess.check_output(
-        ["dpkg-query", "-W", "-f=${Version}", "yaiba-shell"], text=True).strip()
-    if version == TARGET:
-        print("Desktop 8 is already installed.")
+    if args.gui:
+        from updates_ui import main as gui
+        return gui(Path(__file__).resolve())
+    installed = subprocess.check_output(
+        ["/usr/bin/dpkg-query", "-W", "-f=${Version}", "yaiba-shell"], text=True).strip()
+    if installed == TARGET:
+        print("Desktop 10 is already installed. Open Software Update in Settings.")
         return
-    with tempfile.TemporaryDirectory(prefix="yaiba-update-") as work:
-        staging = Path(work) / "stage"
-        stage(Path("/"), version, staging)
-        package = Path(work) / "yaiba-shell.deb"
-        subprocess.run(["dpkg-deb", "--root-owner-group", "--build", staging, package], check=True)
-        if args.output:
-            with args.output.open("xb") as dst:
-                dst.write(package.read_bytes())
-            return
-        if args.check:
-            print("All desktop files verified. No system changes.")
-            return
-        if Path("/usr/share/yaiba-live/ephemeral").is_file() and "boot=live" in Path("/proc/cmdline").read_text().split():
-            command = ["dpkg", "--install", str(package)]
-        else:
-            # Preserve the installed system's APT snapshot hooks. Never remove other packages.
-            command = ["apt-get", "--no-download", "--no-remove", "--no-install-recommends", "install", str(package)]
-        subprocess.run(["sudo", *command], check=True)
+    number = updater.version()
+    if args.check or args.output:
+        with tempfile.TemporaryDirectory(prefix="yaiba-update-") as work:
+            folder = Path(work)
+            bootstrap(Path("/"), number, folder / "old", folder / "new")
+            pkg = folder / "desktop.deb"
+            updater.build(folder / "new", pkg)
+            if args.output:
+                with args.output.open("xb") as file:
+                    file.write(pkg.read_bytes())
+            else:
+                print("Verified. No system changes.")
+        return
+    if os.geteuid() != 0:
+        subprocess.run(["sudo", "/usr/bin/python3", "-I", Path(__file__).resolve(),
+                        "--apply", str(number)], check=True)
+        return
+    with updater.locked():
+        updater.require(args.apply in (None, number), "Desktop changed. Reopen Software Update.")
+        updater.upgrade(number, 10, lambda old, new: bootstrap(Path("/"), number, old, new))
     print("Save work, log out with Super+Shift+E and run yaiba-session in the console.")
 
 
 if __name__ == "__main__":
     try:
-        main()
-    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        sys.exit(main())
+    except updater.ERRORS as exc:
         sys.exit(f"Desktop update failed. {exc}")
