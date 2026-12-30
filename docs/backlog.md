@@ -23,6 +23,8 @@ One item per session. Tick it off and update `HANDOFF.md`.
 
 ## Interfaces
 
+- [x] Desktop 11 mouse and keyboard actions, file clipboard and opt-in VMware share in Files
+
 - [x] Add Software Update in Settings and Setup, on-demand GitHub deltas and local desktop package rollback
 
 - [x] Fix Desktop 8 layout on resized windows, resume interrupted searches and remove idle preference polling on monitored systems

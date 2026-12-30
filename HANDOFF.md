@@ -3,13 +3,24 @@
 Read AGENTS.md first. Keep generated files under build/ and dist/.
 Use docs/backlog.md for open work. Keep this handoff under 100 lines.
 
+## Desktop 11 input and clipboard
+
+- Settings → Software Update offers the 10 to 11 delta. Preserve both the
+  original bootstrap and published deltas. Only changes go in updates/.
+- Mouse selection, keyboard actions, wl-clipboard file transfers and an
+  optional VMware share use the same Files controller. See the update guide.
+- Verified offscreen GTK, isolated dpkg upgrade and rollback, Lua with
+  stub dispatchers and simulated clipboard and mount. Next test VMware
+  SVGA input and the YAIBA host share with vmhgfs-fuse in a disposable VM.
+  Native Windows clipboard sync remains dependent on VMware Wayland support.
+
 ## Desktop 10 Software Update
 
 - scripts/update-desktop --gui bootstraps unmodified hyprland6–9 directly.
   Includes Desktop 9 responsive Files, search resume and appearance fixes.
   Keep desktop8 and desktop9 recipes intact. See docs/desktop-update.md.
 - Settings and Control Center Setup launch yaiba-update. Channel starts at
-  10 with no newer delta. Future same-layout updates use the delta builder.
+  10. Future same-layout updates use the delta builder.
   HTTPS and branch trust only. No independent release signature.
 - Verified package reconstruction and rollback inputs for 6 through 9,
   temporary dpkg roots with fixture dependencies and unprivileged ownership,

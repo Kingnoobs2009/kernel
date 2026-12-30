@@ -1,6 +1,13 @@
 {
   "format": 1,
   "package": "yaiba-shell",
-  "latest": 10,
-  "deltas": []
+  "latest": 11,
+  "deltas": [
+    {
+      "from": 10,
+      "to": 11,
+      "size": 29719,
+      "sha256": "5ac5c3ee0c1341142c4238dcad1be50a29aefb02307cdbb38b5ffb17e9c20b3d"
+    }
+  ]
 }
